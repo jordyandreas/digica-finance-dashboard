@@ -45,6 +45,52 @@ export function buildParticipantsCsv(rows: ParticipantCsvRow[]): string {
   return [header, ...body].join("\n");
 }
 
+export type AttendanceCsvRow = {
+  name: string;
+  email: string;
+  phone: string;
+  sessionStatuses: string[];
+  presentCount: number;
+  recordingCount: number;
+  leaveCount: number;
+  absentCount: number;
+};
+
+/** Build a CSV of per-session attendance with status totals per participant. */
+export function buildAttendanceCsv(
+  sessionHeaders: string[],
+  rows: AttendanceCsvRow[],
+  includeRecording: boolean,
+): string {
+  const header = [
+    "Name",
+    "Email",
+    "Phone",
+    ...sessionHeaders,
+    "Total Sessions",
+    "Present",
+    ...(includeRecording ? ["Watched Recording"] : []),
+    "Leave Permit",
+    "Absent",
+  ]
+    .map(escapeCsvValue)
+    .join(",");
+  const body = rows.map((row) =>
+    [
+      escapeCsvValue(row.name),
+      escapeCsvValue(row.email),
+      escapeCsvValue(row.phone),
+      ...row.sessionStatuses.map(escapeCsvValue),
+      String(sessionHeaders.length),
+      String(row.presentCount),
+      ...(includeRecording ? [String(row.recordingCount)] : []),
+      String(row.leaveCount),
+      String(row.absentCount),
+    ].join(","),
+  );
+  return [header, ...body].join("\n");
+}
+
 export function sanitizeCsvFilename(name: string): string {
   const sanitized = name
     .trim()

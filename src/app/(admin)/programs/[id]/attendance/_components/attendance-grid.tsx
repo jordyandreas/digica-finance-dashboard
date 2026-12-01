@@ -10,6 +10,7 @@ import type { AttendanceStatus } from "@/constants/attendance-status";
 import type { AttendanceGrid } from "@/services/attendance.service";
 import { deleteAttendance, upsertAttendance } from "@/services/attendance.service";
 import { Typography } from "@/components/atoms/typography";
+import { countSessionsByStatus } from "@/utils/attendance";
 import { formatDate } from "@/utils/date";
 import { participantMatchesSearch } from "@/utils/search";
 import { AttendanceCell } from "./attendance-cell";
@@ -23,21 +24,6 @@ interface AttendanceGridProps {
   search?: string;
   allowRecording?: boolean;
   requirePaidParticipants?: boolean;
-}
-
-function countSessionsByStatus(
-  participantId: string,
-  sessions: ProgramSession[],
-  attendance: AttendanceGrid,
-  status: AttendanceStatus,
-): number {
-  const participantAttendance = attendance[participantId] ?? {};
-
-  return sessions.reduce(
-    (count, session) =>
-      participantAttendance[session.id] === status ? count + 1 : count,
-    0,
-  );
 }
 
 function countParticipantsByStatus(

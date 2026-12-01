@@ -57,7 +57,8 @@ export function AttendanceContent({
     handleDateChange,
     handleSaveDates,
   } = useSessionDates(programId, sessions);
-  const { exportNames, handleExportCsv } = useAttendanceActions({
+  const { exportNames, handleExportCsv, handleExportAttendanceCsv } =
+    useAttendanceActions({
     program,
     participants,
     sessions,
@@ -201,16 +202,26 @@ export function AttendanceContent({
               searchPlaceholder="Search name, email, or phone"
             />
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0 self-end sm:self-start"
-            onClick={handleExportCsv}
-            disabled={showSkeleton || exportNames.length === 0}
-          >
-            <Download className="h-4 w-4" />
-            Export CSV
-          </Button>
+          <div className="flex shrink-0 gap-2 self-end sm:self-start">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={showSkeleton || exportNames.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export Names
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportAttendanceCsv}
+              disabled={showSkeleton || participants.length === 0}
+            >
+              <Download className="h-4 w-4" />
+              Export Attendance
+            </Button>
+          </div>
         </div>
 
         <div
