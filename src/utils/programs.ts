@@ -45,13 +45,18 @@ export function normalizeScheduleDays(
 
 export function formatScheduleDays(
   days?: ScheduleDay[] | null,
+  options?: { short?: boolean },
 ): string | null {
   const ordered = normalizeScheduleDays(days);
   if (ordered.length === 0) {
     return null;
   }
 
-  const labels = ordered.map((day) => SCHEDULE_DAY_LABELS[day]);
+  const labels = ordered.map((day) =>
+    options?.short
+      ? SCHEDULE_DAY_LABELS[day].slice(0, 3)
+      : SCHEDULE_DAY_LABELS[day],
+  );
 
   if (labels.length === 1) {
     return `Every ${labels[0]}`;

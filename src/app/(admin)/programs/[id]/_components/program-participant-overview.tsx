@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Copy, Info, Phone } from "lucide-react";
+import { Copy, Phone } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -22,14 +23,23 @@ import { useParticipants } from "../participants/_hooks/use-participants";
 
 type ProgramParticipantOverviewProps = {
   programId: string;
+  className?: string;
 };
 
 type OverviewStat = {
   title: string;
   value: number;
-  valueClassName: string;
-  titleAccessory?: ReactNode;
+  dotClassName: string;
 };
+
+const PENDING_PREVIEW_LIMIT = 3;
+
+const SOURCE_DOT_CLASSES = {
+  default: "bg-brand-royal",
+  individual: "bg-indigo-700",
+  bareng_teman: "bg-fuchsia-700",
+  alumni: "bg-emerald-700",
+} as const satisfies Record<keyof typeof PROGRAM_PRICE_TONE_CLASSES, string>;
 
 async function copyPhone(phone: string) {
   try {
@@ -41,19 +51,23 @@ async function copyPhone(phone: string) {
   }
 }
 
-function OverviewStatCell({
-  title,
-  value,
-  valueClassName,
-  titleAccessory,
-}: OverviewStat) {
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <p className="mb-3 text-sm font-medium text-muted-foreground">{children}</p>
+  );
+}
+
+function OverviewStatCell({ title, value, dotClassName }: OverviewStat) {
   return (
     <div>
-      <div className="flex items-center gap-1.5">
-        <p className="text-sm font-medium text-muted-foreground">{title}</p>
-        {titleAccessory}
-      </div>
-      <p className={cn("mt-1 text-2xl font-bold tabular-nums", valueClassName)}>
+      <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+        <span
+          className={cn("h-2 w-2 shrink-0 rounded-full", dotClassName)}
+          aria-hidden
+        />
+        {title}
+      </p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
         {value}
       </p>
     </div>
@@ -62,20 +76,21 @@ function OverviewStatCell({
 
 function OverviewStatsGrid({
   stats,
-  skeletonCount = 3,
   isLoading,
 }: {
   stats: OverviewStat[];
-  skeletonCount?: number;
   isLoading: boolean;
 }) {
+  const columnsClassName =
+    stats.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3";
+
   if (isLoading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: skeletonCount }).map((_, index) => (
-          <div key={`overview-skeleton-${index}`} className="space-y-2">
-            <div className="h-4 w-24 animate-pulse rounded bg-muted" />
-            <div className="h-8 w-16 animate-pulse rounded bg-muted" />
+      <div className={cn("grid gap-4", columnsClassName)}>
+        {stats.map((stat) => (
+          <div key={`overview-skeleton-${stat.title}`} className="space-y-2">
+            <div className="h-4 w-20 animate-pulse rounded bg-muted" />
+            <div className="h-8 w-12 animate-pulse rounded bg-muted" />
           </div>
         ))}
       </div>
@@ -83,11 +98,42 @@ function OverviewStatsGrid({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className={cn("grid gap-4", columnsClassName)}>
       {stats.map((stat) => (
         <OverviewStatCell key={stat.title} {...stat} />
       ))}
     </div>
+  );
+}
+
+function PendingParticipantRow({ participant }: { participant: Participant }) {
+  const name = toTitleCase(participant.name) || "Unnamed participant";
+  const phone = participant.phone?.trim() || null;
+
+  return (
+    <li className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+      <span className="min-w-0 truncate font-medium">{name}</span>
+      {phone ? (
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+            {phone}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2.5 text-xs"
+            onClick={() => copyPhone(phone)}
+            aria-label={`Copy phone number of ${name}`}
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copy
+          </Button>
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">No phone number</span>
+      )}
+    </li>
   );
 }
 
@@ -172,8 +218,8 @@ function PendingParticipantsDialog({
 
 export function ProgramParticipantOverview({
   programId,
+  className,
 }: ProgramParticipantOverviewProps) {
-  const [isOpen, setIsOpen] = useState(true);
   const [isPendingDialogOpen, setIsPendingDialogOpen] = useState(false);
   const { data: program, isLoading: isProgramLoading } = useProgram(programId);
   const {
@@ -205,119 +251,150 @@ export function ProgramParticipantOverview({
 
   const paymentStats: OverviewStat[] = [
     {
-      title: "Total Paid",
+      title: "Paid",
       value: counts?.paid ?? 0,
-      valueClassName: "text-emerald-700",
+      dotClassName: "bg-emerald-600",
     },
     {
-      title: "Total On Progress",
+      title: "On progress",
       value: counts?.on_progress ?? 0,
-      valueClassName: "text-sky-700",
+      dotClassName: "bg-sky-600",
     },
     {
-      title: "Total Pending",
+      title: "Pending",
       value: counts?.pending ?? 0,
-      valueClassName: "text-amber-700",
-      titleAccessory: (
-        <button
-          type="button"
-          aria-label="Show pending participants"
-          onClick={() => setIsPendingDialogOpen(true)}
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Info className="h-3.5 w-3.5" />
-        </button>
-      ),
+      dotClassName: "bg-amber-500",
     },
   ];
 
-  const packageStats: OverviewStat[] = [
+  const sourceStats: OverviewStat[] = [
     {
-      title: "Total Social",
+      title: "Social",
       value: counts?.social ?? 0,
-      valueClassName: PROGRAM_PRICE_TONE_CLASSES.default,
+      dotClassName: SOURCE_DOT_CLASSES.default,
     },
     {
-      title: "Workshop (Individual)",
+      title: "Individual",
       value: counts?.workshop_individual ?? 0,
-      valueClassName: PROGRAM_PRICE_TONE_CLASSES.individual,
+      dotClassName: SOURCE_DOT_CLASSES.individual,
     },
     {
-      title: "Workshop (Bareng Teman)",
+      title: "Bareng teman",
       value: counts?.workshop_bareng_teman ?? 0,
-      valueClassName: PROGRAM_PRICE_TONE_CLASSES.bareng_teman,
+      dotClassName: SOURCE_DOT_CLASSES.bareng_teman,
     },
     {
-      title: "Total Alumni",
+      title: "Alumni",
       value: counts?.alumni ?? 0,
-      valueClassName: PROGRAM_PRICE_TONE_CLASSES.alumni,
+      dotClassName: SOURCE_DOT_CLASSES.alumni,
     },
   ];
 
   const secureSeatStats: OverviewStat[] = [
     {
-      title: "Total Yes",
+      title: "Yes",
       value: counts?.secure_seat_yes ?? 0,
-      valueClassName: "text-emerald-700",
+      dotClassName: "bg-emerald-600",
     },
     {
-      title: "Total Undecided",
+      title: "Undecided",
       value: counts?.secure_seat_undecided ?? 0,
-      valueClassName: "text-amber-700",
+      dotClassName: "bg-amber-500",
     },
     {
-      title: "Total No",
+      title: "No",
       value: counts?.secure_seat_no ?? 0,
-      valueClassName: "text-rose-700",
+      dotClassName: "bg-rose-600",
     },
   ];
 
   const showWorkshopLayout = Boolean(isWorkshop);
   const cardTitle = isWorkshop ? "Secure Seat Overview" : "Students Overview";
+  const pendingPreview = pendingParticipants.slice(0, PENDING_PREVIEW_LIMIT);
 
   return (
-    <div className="w-full space-y-3">
-      {error && isOpen && (
+    <div className={cn("w-full space-y-3", className)}>
+      {error && (
         <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
           <p className="font-medium">Error loading student overview</p>
           <p className="text-muted-foreground">{error.message}</p>
         </div>
       )}
 
-      <Card>
-        <CardHeader className={cn("space-y-0", !isOpen && "pb-6")}>
-          <button
-            type="button"
-            onClick={() => setIsOpen((prev) => !prev)}
-            aria-expanded={isOpen}
-            className="flex w-full items-center justify-between rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <CardTitle className="text-2xl font-semibold leading-none tracking-tight">
+      <Card className="h-full">
+        <CardHeader>
+          <div className="flex items-baseline justify-between gap-2">
+            <CardTitle className="text-xl font-semibold leading-none tracking-tight">
               {cardTitle}
             </CardTitle>
-            {isOpen ? (
-              <ChevronUp className="h-5 w-5 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />
-            )}
-          </button>
+            {!isLoading ? (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {counts?.total ?? 0} participant
+                {(counts?.total ?? 0) === 1 ? "" : "s"}
+              </span>
+            ) : null}
+          </div>
         </CardHeader>
-        {isOpen && (
-          <CardContent className="space-y-4">
-            {showWorkshopLayout ? (
-              <OverviewStatsGrid
-                stats={secureSeatStats}
-                isLoading={isLoading}
-              />
-            ) : (
-              <>
+        <CardContent>
+          {showWorkshopLayout ? (
+            <div>
+              <SectionTitle>Secure seat interest</SectionTitle>
+              <OverviewStatsGrid stats={secureSeatStats} isLoading={isLoading} />
+            </div>
+          ) : (
+            <div className="divide-y divide-border/60 [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+              <div>
+                <SectionTitle>Payment</SectionTitle>
                 <OverviewStatsGrid stats={paymentStats} isLoading={isLoading} />
-                <div className="border-t" />
-                <OverviewStatsGrid stats={packageStats} isLoading={isLoading} />
-              </>
-            )}
-          </CardContent>
-        )}
+              </div>
+              <div>
+                <SectionTitle>Registration source</SectionTitle>
+                <OverviewStatsGrid stats={sourceStats} isLoading={isLoading} />
+              </div>
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Pending payment
+                  </p>
+                  {pendingParticipants.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto px-0 text-xs text-brand-royal"
+                      onClick={() => setIsPendingDialogOpen(true)}
+                    >
+                      View all ({pendingParticipants.length})
+                    </Button>
+                  ) : null}
+                </div>
+                {isParticipantsLoading ? (
+                  <div className="space-y-2">
+                    {Array.from({ length: 2 }).map((_, index) => (
+                      <div
+                        key={`pending-preview-skeleton-${index}`}
+                        className="h-10 animate-pulse rounded-md bg-muted"
+                      />
+                    ))}
+                  </div>
+                ) : pendingPreview.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No participants with pending payment.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border/60 rounded-lg border border-border/60">
+                    {pendingPreview.map((participant) => (
+                      <PendingParticipantRow
+                        key={participant.id}
+                        participant={participant}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
       </Card>
 
       {!showWorkshopLayout && (

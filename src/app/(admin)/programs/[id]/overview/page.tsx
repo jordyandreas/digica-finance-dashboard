@@ -20,8 +20,10 @@ export default function ProgramOverviewPage() {
     <div className="space-y-6">
       <ProgramSummary programId={programId} />
       <ProgramOverview programId={programId} />
-      <ProgramSetupChecklist programId={programId} />
-      <ProgramParticipantOverview programId={programId} />
+      <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <ProgramParticipantOverview programId={programId} className="h-full" />
+        <ProgramSetupChecklist programId={programId} />
+      </div>
       <TenorFollowUpAlert programId={programId} />
       <ProgramExpenseByCategory programId={programId} />
     </div>
