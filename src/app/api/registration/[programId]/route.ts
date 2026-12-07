@@ -103,6 +103,7 @@ export async function POST(
         promo_individual_price: program.promo_individual_price,
         promo_bareng_teman_price: program.promo_bareng_teman_price,
         price: program.price,
+        alumni_price: program.alumni_price,
       };
 
       if (
@@ -143,6 +144,8 @@ export async function POST(
           selectedPackage === "bareng_teman" && values.friend_phone
             ? normalizeParticipantPhoneForSubmit(values.friend_phone)
             : null,
+        previous_program:
+          source === "alumni" ? values.previous_program?.trim() || null : null,
       });
 
       if (error) {

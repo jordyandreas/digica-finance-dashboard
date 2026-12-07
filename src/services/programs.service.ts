@@ -88,6 +88,7 @@ export interface Program {
   default_price: number | null;
   promo_individual_price: number | null;
   promo_bareng_teman_price: number | null;
+  alumni_price: number | null;
   session_count: number;
   seat_target: number | null;
   status: ProgramStatus;
@@ -126,6 +127,7 @@ export interface CreateProgramInput {
   default_price?: number | null;
   promo_individual_price?: number | null;
   promo_bareng_teman_price?: number | null;
+  alumni_price?: number | null;
   session_count?: number;
   seat_target?: number | null;
   status?: ProgramStatus; // default 'draft'
@@ -149,6 +151,7 @@ export interface UpdateProgramInput {
   default_price?: number | null;
   promo_individual_price?: number | null;
   promo_bareng_teman_price?: number | null;
+  alumni_price?: number | null;
   session_count?: number;
   seat_target?: number | null;
   status?: ProgramStatus;

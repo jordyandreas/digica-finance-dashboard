@@ -19,6 +19,7 @@ import {
   getOffersForSource,
   isPackageKeyForSource,
   isRegistrationSource,
+  REGISTRATION_SOURCES,
   type ProgramOfferPrices,
   type RegistrationPackage,
   type RegistrationSource,
@@ -46,13 +47,16 @@ export type ParticipantFormState = {
   selected_package: string;
   friend_name: string;
   friend_phone: string;
+  previous_program: string;
 };
 
 const REGISTRATION_SOURCE_OPTIONS = [
   { label: "Not set", value: "none" },
-  { label: formatRegistrationSource("workshop_promo"), value: "workshop_promo" },
-  { label: formatRegistrationSource("social"), value: "social" },
-] as const;
+  ...REGISTRATION_SOURCES.map((source) => ({
+    label: formatRegistrationSource(source),
+    value: source,
+  })),
+];
 
 interface ParticipantFormFieldsProps {
   form: UseFormReturn<ParticipantFormState>;
@@ -80,6 +84,7 @@ export function buildParticipantPackageFields(
     | "selected_package"
     | "friend_name"
     | "friend_phone"
+    | "previous_program"
   >,
   offerPrices: ProgramOfferPrices,
   isPaidProgram: boolean,
@@ -90,6 +95,7 @@ export function buildParticipantPackageFields(
       package_price: number | null;
       friend_name: string | null;
       friend_phone: string | null;
+      previous_program: string | null;
     }
   | { error: string } {
   if (!isPaidProgram) {
@@ -99,11 +105,14 @@ export function buildParticipantPackageFields(
       package_price: null,
       friend_name: null,
       friend_phone: null,
+      previous_program: null,
     };
   }
 
   const sourceValue = values.registration_source?.trim() ?? "";
   const packageValue = values.selected_package?.trim() ?? "";
+  // Kept even after downgrading from alumni so the declared program stays on record.
+  const previousProgram = values.previous_program?.trim() || null;
 
   if (
     (!sourceValue || sourceValue === "none") &&
@@ -115,6 +124,7 @@ export function buildParticipantPackageFields(
       package_price: null,
       friend_name: null,
       friend_phone: null,
+      previous_program: previousProgram,
     };
   }
 
@@ -152,6 +162,7 @@ export function buildParticipantPackageFields(
       selectedPackage === "bareng_teman"
         ? values.friend_phone?.trim() || null
         : null,
+    previous_program: previousProgram,
   };
 }
 
@@ -174,13 +185,18 @@ export function ParticipantFormFields({
       promo_individual_price: program?.promo_individual_price ?? null,
       promo_bareng_teman_price: program?.promo_bareng_teman_price ?? null,
       price: program?.price ?? null,
+      alumni_price: program?.alumni_price ?? null,
     }),
     [
       program?.price,
       program?.promo_bareng_teman_price,
       program?.promo_individual_price,
+      program?.alumni_price,
     ],
   );
+  const previousProgram = form.watch("previous_program");
+  const showPreviousProgram =
+    registrationSource === "alumni" || Boolean(previousProgram?.trim());
 
   const resolvedSource = isRegistrationSource(registrationSource)
     ? registrationSource
@@ -436,6 +452,16 @@ export function ParticipantFormFields({
                 description="Friend's WhatsApp number."
               />
             </div>
+          ) : null}
+
+          {showPreviousProgram ? (
+            <TextInputController
+              form={form}
+              name="previous_program"
+              label="Previous Digica bootcamp"
+              placeholder="e.g. Bootcamp SQL Batch 2"
+              description="Declared by the participant for the alumni price. Verify manually; switch the source to Social / Standard if not valid."
+            />
           ) : null}
         </div>
       ) : null}

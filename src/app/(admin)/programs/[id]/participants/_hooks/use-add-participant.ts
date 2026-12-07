@@ -48,6 +48,7 @@ const defaultFormState = (programId: string): ParticipantFormState => ({
   selected_package: "none",
   friend_name: "",
   friend_phone: "",
+  previous_program: "",
 });
 
 type UseAddParticipantOptions = {
@@ -219,6 +220,7 @@ export function useAddParticipant({
           promo_individual_price: program?.promo_individual_price ?? null,
           promo_bareng_teman_price: program?.promo_bareng_teman_price ?? null,
           price: program?.price ?? null,
+          alumni_price: program?.alumni_price ?? null,
         },
         isPaidProgram,
       );
@@ -256,6 +258,7 @@ export function useAddParticipant({
           friend_phone: packageFields.friend_phone
             ? normalizeParticipantPhoneForSubmit(packageFields.friend_phone)
             : null,
+          previous_program: packageFields.previous_program,
         };
 
         const result = await createParticipant(participantData);

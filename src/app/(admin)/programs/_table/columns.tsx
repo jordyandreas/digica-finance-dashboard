@@ -380,6 +380,12 @@ export function programsColumns({
               toneClassName={PROGRAM_PRICE_TONE_CLASSES.bareng_teman}
               value={formatOptionalCurrency(program.promo_bareng_teman_price)}
             />
+            <IconMetaRow
+              icon={GraduationCap}
+              label="Alumni"
+              toneClassName={PROGRAM_PRICE_TONE_CLASSES.alumni}
+              value={formatOptionalCurrency(program.alumni_price)}
+            />
           </div>
         );
       },

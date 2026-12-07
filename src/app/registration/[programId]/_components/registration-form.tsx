@@ -22,6 +22,7 @@ import {
 import {
   emptyProgramOfferPrices,
   getOffersForSource,
+  resolveOfferSource,
   resolveRegistrationSource,
   type ProgramOfferPrices,
   type RegistrationPackage,
@@ -63,9 +64,12 @@ export interface RegistrationPageData {
     public_code: string;
     public_slug: string | null;
     registration_banner_url?: string | null;
+    promo_banner_url?: string | null;
+    alumni_banner_url?: string | null;
     price?: number | null;
     promo_individual_price?: number | null;
     promo_bareng_teman_price?: number | null;
+    alumni_price?: number | null;
   };
 }
 
@@ -78,6 +82,7 @@ type RegistrationFormState = {
   selected_package: string;
   friend_name: string;
   friend_phone: string;
+  previous_program: string;
 };
 
 interface RegistrationFormProps {
@@ -135,6 +140,7 @@ const defaultValues: RegistrationFormState = {
   selected_package: "",
   friend_name: "",
   friend_phone: "",
+  previous_program: "",
 };
 
 interface SuccessStepCardProps {
@@ -200,13 +206,15 @@ export function RegistrationForm({
   offerPrices = emptyProgramOfferPrices(),
 }: RegistrationFormProps) {
   const searchParams = useSearchParams();
-  const registrationSource = resolveRegistrationSource(
-    searchParams.get("source"),
-  );
   const isBootcampProgram =
     programType === "bootcamp" || programType === "mini_bootcamp";
+  const registrationSource = resolveOfferSource(
+    resolveRegistrationSource(searchParams.get("source")),
+    offerPrices,
+  );
   const isWorkshopPromo =
     isBootcampProgram && registrationSource === "workshop_promo";
+  const isAlumni = isBootcampProgram && registrationSource === "alumni";
   const offers = React.useMemo(
     () =>
       isBootcampProgram
@@ -276,6 +284,7 @@ export function RegistrationForm({
   const selectedPackage = form.watch("selected_package");
   const friendName = form.watch("friend_name");
   const friendPhone = form.watch("friend_phone");
+  const previousProgram = form.watch("previous_program");
   const organizationCopy =
     organizationCopyByOccupation[occupation] ?? defaultOrganizationCopy;
 
@@ -319,7 +328,10 @@ export function RegistrationForm({
     if (!isBootcampProgram) {
       return registrationUrl;
     }
-    return appendRegistrationSource(registrationUrl, registrationSource);
+    return appendRegistrationSource(
+      registrationUrl,
+      registrationSource === "alumni" ? "social" : registrationSource,
+    );
   }, [isBootcampProgram, registrationSource, registrationUrl]);
   const waGroupUrl = waGroupLink?.trim() ?? "";
   const hasWaGroupLink = Boolean(waGroupUrl);
@@ -403,6 +415,7 @@ export function RegistrationForm({
           registration_source: registrationSource,
           friend_name: values.friend_name,
           friend_phone: values.friend_phone,
+          previous_program: isAlumni ? values.previous_program : undefined,
         }
       : {
           name: values.name,
@@ -466,6 +479,7 @@ export function RegistrationForm({
             source: result.registration_source,
             friendName: values.friend_name,
             friendPhone: values.friend_phone,
+            previousProgram: values.previous_program,
           }),
         );
       } else {
@@ -492,7 +506,8 @@ export function RegistrationForm({
     !isBootcampProgram ||
     (Boolean(selectedPackage) &&
       (!isBarengTeman ||
-        (Boolean(friendName.trim()) && Boolean(friendPhone.trim()))));
+        (Boolean(friendName.trim()) && Boolean(friendPhone.trim()))) &&
+      (!isAlumni || Boolean(previousProgram.trim())));
 
   return (
     <>
@@ -596,6 +611,23 @@ export function RegistrationForm({
               </div>
             ) : null}
 
+            {isAlumni ? (
+              <div className="space-y-3 rounded-xl border border-brand-periwinkle/60 bg-brand-pale/30 px-4 py-3 text-sm text-brand-deep">
+                <p className="font-medium leading-snug">
+                  Harga alumni berlaku untuk peserta yang pernah ikut bootcamp
+                  lain di Digica Academy. Admin akan memverifikasi data kamu
+                  sebelum pembayaran.
+                </p>
+                <TextInputController
+                  form={form}
+                  name="previous_program"
+                  label="Bootcamp Digica yang pernah diikuti"
+                  required
+                  placeholder="Contoh: Bootcamp SQL Batch 2"
+                />
+              </div>
+            ) : null}
+
             <div className="space-y-2">
               <h2 className="text-lg font-semibold text-brand-deep">
                 Pilih paket <span className="text-destructive">*</span>
@@ -603,6 +635,11 @@ export function RegistrationForm({
               {isWorkshopPromo ? (
                 <p className="text-sm text-muted-foreground">
                   Harga spesial untuk peserta workshop.
+                </p>
+              ) : null}
+              {isAlumni ? (
+                <p className="text-sm text-muted-foreground">
+                  Harga spesial untuk alumni Digica Academy.
                 </p>
               ) : null}
             </div>
@@ -922,9 +959,11 @@ export function RegistrationForm({
                   <SuccessStepCard
                     title="Invite your friends"
                     description={
-                      isBootcampProgram
-                        ? "Bagikan link ini ke teman. Mereka daftar dengan harga yang sama."
-                        : "Learning is better together."
+                      isAlumni
+                        ? "Bagikan link ini ke teman supaya bisa daftar program yang sama."
+                        : isBootcampProgram
+                          ? "Bagikan link ini ke teman. Mereka daftar dengan harga yang sama."
+                          : "Learning is better together."
                     }
                     badge="Optional"
                   >

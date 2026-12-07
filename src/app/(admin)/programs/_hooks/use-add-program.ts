@@ -19,7 +19,9 @@ import { programPublicContentQueryKey } from "../[id]/_hooks/use-program-public-
 import { programSessionsQueryKey } from "../[id]/attendance/_hooks/use-attendance";
 import { programPublicSlugSchema } from "@/schemas/program-public-slug-schema";
 import {
+  ALUMNI_PRICE_INVALID_MESSAGE,
   DEFAULT_PRICE_INVALID_MESSAGE,
+  isAlumniPriceValid,
   isDefaultPriceValid,
   normalizeScheduleDays,
 } from "@/utils/programs";
@@ -30,6 +32,7 @@ export type ProgramFormState = {
   og_image_url: string;
   registration_banner_url: string;
   promo_banner_url: string;
+  alumni_banner_url: string;
   type: ProgramType | "";
   year: string;
   batch: string;
@@ -46,6 +49,7 @@ export type ProgramFormState = {
   default_price: number | undefined;
   promo_individual_price: number | undefined;
   promo_bareng_teman_price: number | undefined;
+  alumni_price: number | undefined;
   session_count: string;
   seat_target: string;
   status: ProgramStatus;
@@ -62,6 +66,7 @@ const defaultFormState = (): ProgramFormState => ({
   og_image_url: "",
   registration_banner_url: "",
   promo_banner_url: "",
+  alumni_banner_url: "",
   type: "",
   year: String(new Date().getFullYear()),
   batch: "",
@@ -78,6 +83,7 @@ const defaultFormState = (): ProgramFormState => ({
   default_price: undefined,
   promo_individual_price: undefined,
   promo_bareng_teman_price: undefined,
+  alumni_price: undefined,
   session_count: "0",
   seat_target: "",
   status: "draft",
@@ -101,6 +107,7 @@ const buildFormState = (
     og_image_url: "",
     registration_banner_url: "",
     promo_banner_url: "",
+    alumni_banner_url: "",
     type: program.type || "",
     year: program.year != null ? String(program.year) : "",
     batch: program.batch != null ? String(program.batch) : "",
@@ -117,6 +124,7 @@ const buildFormState = (
     default_price: program.default_price ?? undefined,
     promo_individual_price: program.promo_individual_price ?? undefined,
     promo_bareng_teman_price: program.promo_bareng_teman_price ?? undefined,
+    alumni_price: program.alumni_price ?? undefined,
     session_count: String(program.session_count ?? 0),
     seat_target:
       program.seat_target != null ? String(program.seat_target) : "",
@@ -196,6 +204,7 @@ const buildProgramInput = (
     promo_bareng_teman_price: isPaidProgram
       ? parseOfferPrice(values.promo_bareng_teman_price)
       : null,
+    alumni_price: isPaidProgram ? parseOfferPrice(values.alumni_price) : null,
     session_count: parseSessionCount(values.session_count),
     seat_target: parseSeatTarget(values.seat_target),
     status: values.status || undefined,
@@ -215,6 +224,9 @@ export function useAddProgram({
   const [promoBannerFile, setPromoBannerFile] = React.useState<File | null>(
     null,
   );
+  const [alumniBannerFile, setAlumniBannerFile] = React.useState<File | null>(
+    null,
+  );
   const form = useForm<ProgramFormState>({
     defaultValues: defaultFormState(),
   });
@@ -231,6 +243,7 @@ export function useAddProgram({
     );
     setRegistrationBannerFile(null);
     setPromoBannerFile(null);
+    setAlumniBannerFile(null);
   }, [form, sourceProgram, isDuplicate, isOpen]);
 
   React.useEffect(() => {
@@ -239,6 +252,7 @@ export function useAddProgram({
       form.setValue("og_image_url", "", { shouldDirty: false });
       form.setValue("registration_banner_url", "", { shouldDirty: false });
       form.setValue("promo_banner_url", "", { shouldDirty: false });
+      form.setValue("alumni_banner_url", "", { shouldDirty: false });
       return;
     }
 
@@ -265,6 +279,11 @@ export function useAddProgram({
         form.setValue("promo_banner_url", result.data?.promo_banner_url ?? "", {
           shouldDirty: false,
         });
+        form.setValue(
+          "alumni_banner_url",
+          result.data?.alumni_banner_url ?? "",
+          { shouldDirty: false },
+        );
       }
     })();
 
@@ -286,6 +305,11 @@ export function useAddProgram({
 
     if (!isDefaultPriceValid(values.price, values.default_price)) {
       toast.error(DEFAULT_PRICE_INVALID_MESSAGE);
+      return;
+    }
+
+    if (!isAlumniPriceValid(values.alumni_price, values.default_price)) {
+      toast.error(ALUMNI_PRICE_INVALID_MESSAGE);
       return;
     }
 
@@ -371,12 +395,34 @@ export function useAddProgram({
           promoBannerUrl = null;
         }
 
+        const supportsAlumniBanner =
+          values.type === "bootcamp" || values.type === "mini_bootcamp";
+        let alumniBannerUrl = supportsAlumniBanner
+          ? nullableString(values.alumni_banner_url)
+          : null;
+
+        if (supportsAlumniBanner && alumniBannerFile) {
+          const uploadResult = await uploadProgramBanner(
+            savedProgram.id,
+            "alumni",
+            alumniBannerFile,
+          );
+          if (uploadResult.error || !uploadResult.url) {
+            throw uploadResult.error ?? new Error("Failed to upload alumni banner");
+          }
+          alumniBannerUrl = uploadResult.url;
+        } else if (!supportsAlumniBanner || !alumniBannerUrl) {
+          await removeProgramBannerObjects(savedProgram.id, "alumni");
+          alumniBannerUrl = null;
+        }
+
         const contentResult = await upsertProgramPublicContent({
           program_id: savedProgram.id,
           summary_html: values.summary_html.trim() || null,
           og_image_url: nullableString(values.og_image_url),
           registration_banner_url: registrationBannerUrl,
           promo_banner_url: promoBannerUrl,
+          alumni_banner_url: alumniBannerUrl,
         });
 
         if (contentResult.error) {
@@ -451,5 +497,7 @@ export function useAddProgram({
     setRegistrationBannerFile,
     promoBannerFile,
     setPromoBannerFile,
+    alumniBannerFile,
+    setAlumniBannerFile,
   };
 }

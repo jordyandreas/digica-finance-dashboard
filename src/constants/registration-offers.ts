@@ -1,6 +1,10 @@
 import { formatCurrency } from "@/utils/currency";
 
-export const REGISTRATION_SOURCES = ["workshop_promo", "social"] as const;
+export const REGISTRATION_SOURCES = [
+  "workshop_promo",
+  "social",
+  "alumni",
+] as const;
 
 export type RegistrationSource = (typeof REGISTRATION_SOURCES)[number];
 
@@ -8,6 +12,7 @@ export const REGISTRATION_PACKAGES = [
   "individual",
   "bareng_teman",
   "social_standard",
+  "alumni",
 ] as const;
 
 export type RegistrationPackage = (typeof REGISTRATION_PACKAGES)[number];
@@ -24,28 +29,33 @@ export interface ProgramOfferPrices {
   promo_bareng_teman_price: number | null;
   /** Program list/base price — used for social / standard package */
   price: number | null;
+  alumni_price: number | null;
 }
 
 const PACKAGE_LABELS: Record<RegistrationPackage, string> = {
   individual: "Individual",
   bareng_teman: "Bareng teman",
   social_standard: "Standard",
+  alumni: "Alumni",
 };
 
 const PACKAGE_SECTION_LABELS: Record<RegistrationPackage, string> = {
   individual: "Paket 1: Individual",
   bareng_teman: "Paket 2: Bareng teman",
   social_standard: "Standard",
+  alumni: "Harga Alumni",
 };
 
 const SOURCE_LABELS: Record<RegistrationSource, string> = {
   workshop_promo: "Workshop",
   social: "Social",
+  alumni: "Alumni",
 };
 
 const PACKAGES_BY_SOURCE: Record<RegistrationSource, RegistrationPackage[]> = {
   workshop_promo: ["individual", "bareng_teman"],
   social: ["social_standard"],
+  alumni: ["alumni"],
 };
 
 function toPositivePrice(value: number | null | undefined): number | null {
@@ -64,6 +74,9 @@ function priceForPackage(
   }
   if (selectedPackage === "bareng_teman") {
     return toPositivePrice(prices.promo_bareng_teman_price);
+  }
+  if (selectedPackage === "alumni") {
+    return toPositivePrice(prices.alumni_price);
   }
   // Social / standard uses the program's main `price`
   return toPositivePrice(prices.price);
@@ -87,13 +100,30 @@ function buildOffer(
 export function isRegistrationSource(
   value: string | null | undefined,
 ): value is RegistrationSource {
-  return value === "workshop_promo" || value === "social";
+  return (REGISTRATION_SOURCES as readonly string[]).includes(value ?? "");
+}
+
+export function isRegistrationPackage(
+  value: string | null | undefined,
+): value is RegistrationPackage {
+  return (REGISTRATION_PACKAGES as readonly string[]).includes(value ?? "");
 }
 
 export function resolveRegistrationSource(
   value: string | null | undefined,
 ): RegistrationSource {
   return isRegistrationSource(value) ? value : "social";
+}
+
+/** Alumni falls back to social when the program has no alumni price. */
+export function resolveOfferSource(
+  source: RegistrationSource,
+  prices: ProgramOfferPrices,
+): RegistrationSource {
+  if (source === "alumni" && toPositivePrice(prices.alumni_price) == null) {
+    return "social";
+  }
+  return source;
 }
 
 export function getOffersForSource(
@@ -138,11 +168,7 @@ export function formatRegistrationSource(
 export function formatRegistrationPackage(
   selectedPackage: string | null | undefined,
 ): string {
-  if (
-    selectedPackage === "individual" ||
-    selectedPackage === "bareng_teman" ||
-    selectedPackage === "social_standard"
-  ) {
+  if (isRegistrationPackage(selectedPackage)) {
     return PACKAGE_LABELS[selectedPackage];
   }
   return "—";
@@ -172,17 +198,19 @@ export function emptyProgramOfferPrices(): ProgramOfferPrices {
     promo_individual_price: null,
     promo_bareng_teman_price: null,
     price: null,
+    alumni_price: null,
   };
 }
 
 export const REGISTRATION_SOURCE_ALL = "all";
 export const REGISTRATION_PACKAGE_ALL = "all";
 
-/** Text colors for Default / Individual / Bareng Teman prices. */
+/** Text colors for Default / Individual / Bareng Teman / Alumni prices. */
 export const PROGRAM_PRICE_TONE_CLASSES = {
   default: "text-brand-royal",
   individual: "text-indigo-700",
   bareng_teman: "text-fuchsia-700",
+  alumni: "text-emerald-700",
 } as const;
 
 export const REGISTRATION_SOURCE_FILTER_OPTIONS = [

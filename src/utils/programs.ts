@@ -87,6 +87,21 @@ export function isDefaultPriceValid(
   return defaultPrice > 0 && (price == null || defaultPrice > price);
 }
 
+export const ALUMNI_PRICE_INVALID_MESSAGE =
+  "Alumni Price harus lebih kecil dari Default Price.";
+
+/** Empty alumni or default price is valid; otherwise alumni must be below default. */
+export function isAlumniPriceValid(
+  alumniPrice: number | null | undefined,
+  defaultPrice: number | null | undefined,
+): boolean {
+  if (alumniPrice == null || defaultPrice == null) {
+    return true;
+  }
+
+  return alumniPrice < defaultPrice;
+}
+
 export function hasDefaultPriceDiscount(
   price: number | null | undefined,
   defaultPrice: number | null | undefined,

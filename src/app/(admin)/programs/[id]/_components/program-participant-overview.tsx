@@ -247,6 +247,11 @@ export function ProgramParticipantOverview({
       value: counts?.workshop_bareng_teman ?? 0,
       valueClassName: PROGRAM_PRICE_TONE_CLASSES.bareng_teman,
     },
+    {
+      title: "Total Alumni",
+      value: counts?.alumni ?? 0,
+      valueClassName: PROGRAM_PRICE_TONE_CLASSES.alumni,
+    },
   ];
 
   const secureSeatStats: OverviewStat[] = [

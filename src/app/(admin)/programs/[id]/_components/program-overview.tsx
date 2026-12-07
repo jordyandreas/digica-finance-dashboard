@@ -75,6 +75,13 @@ export function ProgramOverview({ programId }: ProgramOverviewProps) {
   const workshopRegistrationFallback = showPromoRegistrationLink
     ? appendRegistrationSource(registrationFallback, "workshop_promo")
     : "";
+  const alumniRegistrationUrl =
+    showPromoRegistrationLink && registrationUrl
+      ? appendRegistrationSource(registrationUrl, "alumni")
+      : "";
+  const alumniRegistrationFallback = showPromoRegistrationLink
+    ? appendRegistrationSource(registrationFallback, "alumni")
+    : "";
 
   const waGroupUrl = program?.wa_group_link?.trim() ?? "";
   const scheduleDaysLabel = formatScheduleDays(program?.schedule_days);
@@ -204,7 +211,7 @@ export function ProgramOverview({ programId }: ProgramOverviewProps) {
 
           <div className="mt-6 space-y-3 rounded-xl border bg-muted/20 p-4">
             <p className="text-sm font-medium text-foreground">Pricing</p>
-            <dl className="grid gap-4 sm:grid-cols-3">
+            <dl className="grid gap-4 sm:grid-cols-4">
               <div className="space-y-2">
                 {program?.default_price != null ? (
                   <div>
@@ -288,13 +295,36 @@ export function ProgramOverview({ programId }: ProgramOverviewProps) {
                     : "—"}
                 </Typography>
               </div>
+              <div>
+                <Typography
+                  variant="caption"
+                  tagName="dt"
+                  className={PROGRAM_PRICE_TONE_CLASSES.alumni}
+                >
+                  Alumni
+                </Typography>
+                <Typography
+                  variant="body2"
+                  tagName="dd"
+                  className={cn(
+                    "font-medium",
+                    PROGRAM_PRICE_TONE_CLASSES.alumni,
+                  )}
+                >
+                  {program?.alumni_price != null
+                    ? formatCurrency(program.alumni_price)
+                    : "—"}
+                </Typography>
+              </div>
             </dl>
           </div>
 
           <div
             className={cn(
               "mt-6 grid gap-4 border-t pt-6",
-              showPromoRegistrationLink ? "sm:grid-cols-3" : "sm:grid-cols-2",
+              showPromoRegistrationLink
+                ? "sm:grid-cols-2 lg:grid-cols-4"
+                : "sm:grid-cols-2",
             )}
           >
             <ParticipantLinkRow
@@ -309,6 +339,14 @@ export function ProgramOverview({ programId }: ProgramOverviewProps) {
                 url={workshopRegistrationUrl}
                 fallback={workshopRegistrationFallback}
                 successMessage="Promo registration link copied to clipboard"
+              />
+            ) : null}
+            {showPromoRegistrationLink ? (
+              <ParticipantLinkRow
+                label="Alumni Promo Link"
+                url={alumniRegistrationUrl}
+                fallback={alumniRegistrationFallback}
+                successMessage="Alumni registration link copied to clipboard"
               />
             ) : null}
             <ParticipantLinkRow

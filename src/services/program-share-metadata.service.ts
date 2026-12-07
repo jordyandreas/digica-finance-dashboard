@@ -30,9 +30,12 @@ export interface ProgramRegistrationPublicData {
   price: number | null;
   promo_individual_price: number | null;
   promo_bareng_teman_price: number | null;
+  alumni_price: number | null;
   summary_html: string | null;
   og_image_url: string | null;
   registration_banner_url: string | null;
+  promo_banner_url: string | null;
+  alumni_banner_url: string | null;
 }
 
 export interface ProgramShareMetadata {
@@ -81,7 +84,7 @@ export async function getProgramRegistrationPublicData(
   const { data, error } = await supabase
     .from("programs")
     .select(
-      "id, name, type, status, start_date, end_date, start_time, end_time, registration_link, wa_group_link, public_code, public_slug, price, promo_individual_price, promo_bareng_teman_price",
+      "id, name, type, status, start_date, end_date, start_time, end_time, registration_link, wa_group_link, public_code, public_slug, price, promo_individual_price, promo_bareng_teman_price, alumni_price",
     )
     .eq("id", resolvedProgramId)
     .single();
@@ -92,13 +95,17 @@ export async function getProgramRegistrationPublicData(
 
   const publicContentResult = await supabase
     .from("program_public_contents")
-    .select("summary_html, og_image_url, registration_banner_url")
+    .select(
+      "summary_html, og_image_url, registration_banner_url, promo_banner_url, alumni_banner_url",
+    )
     .eq("program_id", resolvedProgramId)
     .maybeSingle();
 
   let summaryHtml: string | null = null;
   let ogImageUrl: string | null = null;
   let registrationBannerUrl: string | null = null;
+  let promoBannerUrl: string | null = null;
+  let alumniBannerUrl: string | null = null;
 
   if (publicContentResult.error?.code === "42703") {
     const legacyContentResult = await supabase
@@ -120,6 +127,8 @@ export async function getProgramRegistrationPublicData(
     ogImageUrl = publicContentResult.data?.og_image_url ?? null;
     registrationBannerUrl =
       publicContentResult.data?.registration_banner_url ?? null;
+    promoBannerUrl = publicContentResult.data?.promo_banner_url ?? null;
+    alumniBannerUrl = publicContentResult.data?.alumni_banner_url ?? null;
   }
 
   const toNullablePrice = (value: unknown): number | null => {
@@ -135,9 +144,12 @@ export async function getProgramRegistrationPublicData(
     price: toNullablePrice(data.price),
     promo_individual_price: toNullablePrice(data.promo_individual_price),
     promo_bareng_teman_price: toNullablePrice(data.promo_bareng_teman_price),
+    alumni_price: toNullablePrice(data.alumni_price),
     summary_html: summaryHtml,
     og_image_url: ogImageUrl,
     registration_banner_url: registrationBannerUrl,
+    promo_banner_url: promoBannerUrl,
+    alumni_banner_url: alumniBannerUrl,
   };
 }
 

@@ -41,6 +41,7 @@ export interface Participant {
   package_price: number | null;
   friend_name: string | null;
   friend_phone: string | null;
+  previous_program: string | null;
   created_at: string | null;
 }
 
@@ -63,6 +64,7 @@ export interface CreateParticipantInput {
   package_price?: number | null;
   friend_name?: string | null;
   friend_phone?: string | null;
+  previous_program?: string | null;
 }
 
 export interface UpdateParticipantInput {
@@ -84,6 +86,7 @@ export interface UpdateParticipantInput {
   package_price?: number | null;
   friend_name?: string | null;
   friend_phone?: string | null;
+  previous_program?: string | null;
 }
 
 export type ParticipantsListParams = ListParams & {
@@ -101,6 +104,7 @@ export interface ParticipantProgramCounts {
   workshop: number;
   workshop_individual: number;
   workshop_bareng_teman: number;
+  alumni: number;
   secure_seat_yes: number;
   secure_seat_undecided: number;
   secure_seat_no: number;
@@ -115,6 +119,7 @@ const EMPTY_PARTICIPANT_COUNTS: ParticipantProgramCounts = {
   workshop: 0,
   workshop_individual: 0,
   workshop_bareng_teman: 0,
+  alumni: 0,
   secure_seat_yes: 0,
   secure_seat_undecided: 0,
   secure_seat_no: 0,
@@ -178,6 +183,8 @@ export async function getParticipantCountsByProgramIds(
       bucket.social += 1;
     } else if (row.registration_source === "workshop_promo") {
       bucket.workshop += 1;
+    } else if (row.registration_source === "alumni") {
+      bucket.alumni += 1;
     }
 
     if (row.selected_package === "individual") {

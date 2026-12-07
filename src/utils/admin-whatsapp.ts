@@ -7,6 +7,7 @@ import {
 const PROMO_LABELS: Record<RegistrationSource, string> = {
   workshop_promo: "Workshop",
   social: "Social",
+  alumni: "Alumni",
 };
 
 export function getAdminWhatsAppNumber(): string | null {
@@ -28,12 +29,14 @@ export function buildPaymentWhatsAppUrl(input: {
   source: RegistrationSource;
   friendName?: string | null;
   friendPhone?: string | null;
+  previousProgram?: string | null;
 }): string | null {
   const adminNumber = getAdminWhatsAppNumber();
   if (!adminNumber) {
     return null;
   }
 
+  const previousProgram = input.previousProgram?.trim() || null;
   const packageLabel = formatRegistrationPackage(input.selectedPackage);
   const promoLabel = PROMO_LABELS[input.source];
   const friendName = input.friendName?.trim() || null;
@@ -52,6 +55,9 @@ export function buildPaymentWhatsAppUrl(input: {
     `Paket: ${packageLabel}`,
     ...(includeFriend
       ? [`Nama teman: ${friendName}`, `No.Hp teman: ${friendPhone}`]
+      : []),
+    ...(input.selectedPackage === "alumni" && previousProgram
+      ? [`Bootcamp sebelumnya: ${previousProgram}`]
       : []),
     "",
     "Saya mau minta detail pembayaran dong.",

@@ -24,7 +24,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { RegistrationWhatsAppFab } from "@/app/registration/_components/registration-whatsapp-fab";
-import { resolveRegistrationSource } from "@/constants/registration-offers";
+import {
+  emptyProgramOfferPrices,
+  resolveOfferSource,
+  resolveRegistrationSource,
+  type ProgramOfferPrices,
+  type RegistrationSource,
+} from "@/constants/registration-offers";
 import {
   buildInquiryWhatsAppUrl,
   buildOtherProgramsWhatsAppUrl,
@@ -36,23 +42,39 @@ import {
 } from "@/utils/program-public";
 import { cn } from "@/lib/utils";
 
-function WorkshopPromoHeadline() {
-  const searchParams = useSearchParams();
-  const registrationSource = resolveRegistrationSource(
-    searchParams.get("source"),
-  );
+const SOURCE_HEADLINES: Partial<
+  Record<RegistrationSource, { title: string; description: string }>
+> = {
+  workshop_promo: {
+    title: "Tinggal selangkah lagi buat dapat harga spesial workshop!",
+    description:
+      "Isi data di bawah, pilih paket, lalu lanjut chat admin untuk pembayaran.",
+  },
+  alumni: {
+    title: "Harga spesial untuk alumni Digica Academy!",
+    description:
+      "Isi data dan bootcamp yang pernah kamu ikuti, lalu chat admin untuk verifikasi dan pembayaran.",
+  },
+};
 
-  if (registrationSource !== "workshop_promo") {
+function RegistrationSourceHeadline({
+  source,
+}: {
+  source: RegistrationSource;
+}) {
+  const headline = SOURCE_HEADLINES[source];
+
+  if (!headline) {
     return null;
   }
 
   return (
     <div className="rounded-xl border border-brand-periwinkle/60 bg-brand-pale/40 px-4 py-3 text-center">
       <p className="text-sm font-semibold leading-snug text-brand-deep">
-        Tinggal selangkah lagi buat dapat harga spesial workshop!
+        {headline.title}
       </p>
       <p className="mt-1 text-xs leading-snug text-muted-foreground">
-        Isi data di bawah, pilih paket, lalu lanjut chat admin untuk pembayaran.
+        {headline.description}
       </p>
     </div>
   );
@@ -178,7 +200,40 @@ export function RegistrationPageView({ identifier }: RegistrationPageViewProps) 
     };
   }, [identifier]);
 
-  const registrationBannerUrl = data?.program.registration_banner_url?.trim() || null;
+  const searchParams = useSearchParams();
+  const isBootcampProgram =
+    data?.program.type === "bootcamp" ||
+    data?.program.type === "mini_bootcamp";
+  const offerPrices = React.useMemo<ProgramOfferPrices>(
+    () =>
+      data
+        ? {
+            promo_individual_price:
+              data.program.promo_individual_price ?? null,
+            promo_bareng_teman_price:
+              data.program.promo_bareng_teman_price ?? null,
+            price: data.program.price ?? null,
+            alumni_price: data.program.alumni_price ?? null,
+          }
+        : emptyProgramOfferPrices(),
+    [data],
+  );
+  const registrationSource: RegistrationSource = isBootcampProgram
+    ? resolveOfferSource(
+        resolveRegistrationSource(searchParams.get("source")),
+        offerPrices,
+      )
+    : "social";
+  const sourceBannerUrl =
+    registrationSource === "alumni"
+      ? data?.program.alumni_banner_url
+      : registrationSource === "workshop_promo"
+        ? data?.program.promo_banner_url
+        : null;
+  const registrationBannerUrl =
+    sourceBannerUrl?.trim() ||
+    data?.program.registration_banner_url?.trim() ||
+    null;
   const registrationBannerAlt = data
     ? `${data.program.name} banner`
     : "Registration banner";
@@ -275,9 +330,7 @@ export function RegistrationPageView({ identifier }: RegistrationPageViewProps) 
         </div>
       ) : data ? (
         <div className="flex flex-col gap-5">
-          <React.Suspense fallback={null}>
-            <WorkshopPromoHeadline />
-          </React.Suspense>
+          <RegistrationSourceHeadline source={registrationSource} />
 
           {registrationBannerUrl ? (
             <button
@@ -368,13 +421,7 @@ export function RegistrationPageView({ identifier }: RegistrationPageViewProps) 
               waGroupLink={data.program.wa_group_link}
               publicCode={data.program.public_code}
               publicSlug={data.program.public_slug}
-              offerPrices={{
-                promo_individual_price:
-                  data.program.promo_individual_price ?? null,
-                promo_bareng_teman_price:
-                  data.program.promo_bareng_teman_price ?? null,
-                price: data.program.price ?? null,
-              }}
+              offerPrices={offerPrices}
             />
           </React.Suspense>
 

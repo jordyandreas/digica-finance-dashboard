@@ -128,10 +128,10 @@ export function buildProgramSetupChecklist({
       detail: hasPromoBanner
         ? isWorkshop
           ? "Configured for workshop check-in"
-          : "Configured for registration promo slider"
+          : "Configured for workshop-promo registration"
         : isWorkshop
           ? "Upload the banner shown on workshop secure-seat promo"
-          : "Upload the second slide shown on workshop-promo registration",
+          : "Upload the banner shown on workshop-promo registration",
       action: hasPromoBanner ? null : "edit_program",
     });
   }

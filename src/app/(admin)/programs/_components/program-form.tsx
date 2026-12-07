@@ -9,7 +9,9 @@ import { RichTextEditor } from "@/components/molecules/rich-text-editor";
 import { useNumberInput } from "@/hooks/use-number-input";
 import type { UseFormReturn } from "react-hook-form";
 import {
+  ALUMNI_PRICE_INVALID_MESSAGE,
   DEFAULT_PRICE_INVALID_MESSAGE,
+  isAlumniPriceValid,
   isDefaultPriceValid,
   normalizeScheduleDays,
   SCHEDULE_DAY_OPTIONS,
@@ -24,6 +26,8 @@ interface ProgramFormProps {
   onRegistrationBannerFileChange: (file: File | null) => void;
   promoBannerFile: File | null;
   onPromoBannerFileChange: (file: File | null) => void;
+  alumniBannerFile: File | null;
+  onAlumniBannerFileChange: (file: File | null) => void;
 }
 
 export function ProgramForm({
@@ -32,13 +36,19 @@ export function ProgramForm({
   onRegistrationBannerFileChange,
   promoBannerFile,
   onPromoBannerFileChange,
+  alumniBannerFile,
+  onAlumniBannerFileChange,
 }: ProgramFormProps) {
   const { formatNumberValue, createNumberInputHandler } = useNumberInput();
   const price = form.watch("price");
   const defaultPrice = form.watch("default_price");
+  const alumniPrice = form.watch("alumni_price");
   const defaultPriceError = isDefaultPriceValid(price, defaultPrice)
     ? undefined
     : DEFAULT_PRICE_INVALID_MESSAGE;
+  const alumniPriceError = isAlumniPriceValid(alumniPrice, defaultPrice)
+    ? undefined
+    : ALUMNI_PRICE_INVALID_MESSAGE;
   const programType = form.watch("type");
   const scheduleDays = form.watch("schedule_days") ?? [];
   const isWorkshop = programType === "workshop";
@@ -113,7 +123,7 @@ export function ProgramForm({
           description={
             isWorkshop
               ? "Shown on workshop check-in for the secure-seat promo."
-              : "Shown as the second slide on the registration page when participants come from workshop promo."
+              : "Replaces the registration banner when participants come from workshop promo (source=workshop_promo)."
           }
           value={form.watch("promo_banner_url")}
           onChange={(url) =>
@@ -121,6 +131,19 @@ export function ProgramForm({
           }
           pendingFile={promoBannerFile}
           onFileSelected={onPromoBannerFileChange}
+        />
+      ) : null}
+
+      {isBootcamp ? (
+        <ProgramBannerUploadField
+          label="Alumni banner"
+          description="Replaces the registration banner when alumni open the alumni promo link (source=alumni)."
+          value={form.watch("alumni_banner_url")}
+          onChange={(url) =>
+            form.setValue("alumni_banner_url", url, { shouldDirty: true })
+          }
+          pendingFile={alumniBannerFile}
+          onFileSelected={onAlumniBannerFileChange}
         />
       ) : null}
 
@@ -366,6 +389,36 @@ export function ProgramForm({
               }}
             />
           </div>
+        </div>
+      ) : null}
+
+      {isBootcamp ? (
+        <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              Alumni price
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Used when alumni of another Digica bootcamp register via the alumni
+              promo link (`source=alumni`). Alumni status is verified manually.
+              Leave blank to fall back to the Early Bird Price.
+            </p>
+          </div>
+
+          <TextInputController
+            form={form}
+            name="alumni_price"
+            label="Alumni Price"
+            placeholder="e.g. 299000"
+            error={alumniPriceError}
+            componentProps={{
+              input: {
+                type: "text",
+                value: formatNumberValue(alumniPrice),
+                onChange: createNumberInputHandler(form, "alumni_price", true),
+              },
+            }}
+          />
         </div>
       ) : null}
 

@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
-export type ProgramBannerKind = "registration" | "promo";
+export type ProgramBannerKind = "registration" | "promo" | "alumni";
 
 const BUCKET = "program-banners";
 

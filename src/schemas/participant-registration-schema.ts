@@ -72,6 +72,7 @@ export const paidParticipantRegistrationSchema =
       selected_package: z.string().trim().min(1, "Package is required"),
       friend_name: z.string().trim().optional(),
       friend_phone: z.string().trim().optional(),
+      previous_program: z.string().trim().optional(),
     })
     .superRefine((data, ctx) => {
       if (!isRegistrationSource(data.registration_source)) {
@@ -84,6 +85,14 @@ export const paidParticipantRegistrationSchema =
       }
 
       const source = data.registration_source as RegistrationSource;
+
+      if (source === "alumni" && !data.previous_program?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Bootcamp yang pernah diikuti wajib diisi",
+          path: ["previous_program"],
+        });
+      }
 
       if (!isPackageKeyForSource(source, data.selected_package)) {
         ctx.addIssue({

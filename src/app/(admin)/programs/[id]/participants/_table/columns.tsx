@@ -4,7 +4,16 @@ import { StatusBadge } from "@/components/atoms/status-badge";
 import { RegistrationSourceBadge } from "@/components/atoms/registration-source-badge";
 import { Participant } from "@/services/participants.service";
 import { Button } from "@/components/atoms/button";
-import { Banknote, Copy, Mail, Pencil, Phone, Trash2, UserRound } from "lucide-react";
+import {
+  Banknote,
+  Copy,
+  GraduationCap,
+  Mail,
+  Pencil,
+  Phone,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { emptyFallback, toTitleCase } from "@/utils/string";
 import { occupationOptions } from "@/schemas/participant-schema";
@@ -82,8 +91,9 @@ function ParticipantPackageCell({
     ? toTitleCase(participant.friend_name)
     : null;
   const friendPhone = participant.friend_phone?.trim() || null;
+  const previousProgram = participant.previous_program?.trim() || null;
 
-  if (!hasPackage && priceLabel == null) {
+  if (!hasPackage && priceLabel == null && !previousProgram) {
     return (
       <Typography variant="body3" className="normal-case text-muted-foreground">
         —
@@ -156,6 +166,25 @@ function ParticipantPackageCell({
                 </Typography>
               </div>
             )}
+          </div>
+        </>
+      ) : null}
+
+      {previousProgram ? (
+        <>
+          <div className="my-2 border-t border-border/40" />
+          <div className="flex items-center gap-1.5">
+            <GraduationCap
+              className="h-3 w-3 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
+            <Typography
+              variant="label"
+              className="normal-case text-muted-foreground"
+              title="Previous Digica bootcamp"
+            >
+              {previousProgram}
+            </Typography>
           </div>
         </>
       ) : null}

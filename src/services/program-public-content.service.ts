@@ -8,6 +8,7 @@ export interface ProgramPublicContent {
   og_image_url: string | null;
   registration_banner_url: string | null;
   promo_banner_url: string | null;
+  alumni_banner_url: string | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -18,6 +19,7 @@ export interface UpsertProgramPublicContentInput {
   og_image_url?: string | null;
   registration_banner_url?: string | null;
   promo_banner_url?: string | null;
+  alumni_banner_url?: string | null;
 }
 
 export async function getProgramPublicContent(programId: string): Promise<{

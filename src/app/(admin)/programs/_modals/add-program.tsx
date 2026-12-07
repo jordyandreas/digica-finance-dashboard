@@ -26,6 +26,8 @@ export function ProgramModal({
     setRegistrationBannerFile,
     promoBannerFile,
     setPromoBannerFile,
+    alumniBannerFile,
+    setAlumniBannerFile,
   } = useAddProgram({ program, duplicateFrom, onSuccess });
 
   const isDuplicate = Boolean(duplicateFrom) && !program;
@@ -62,6 +64,8 @@ export function ProgramModal({
         onRegistrationBannerFileChange={setRegistrationBannerFile}
         promoBannerFile={promoBannerFile}
         onPromoBannerFileChange={setPromoBannerFile}
+        alumniBannerFile={alumniBannerFile}
+        onAlumniBannerFileChange={setAlumniBannerFile}
       />
     </Modal>
   );
