@@ -100,11 +100,21 @@ export interface ParticipantProgramCounts {
   paid: number;
   on_progress: number;
   pending: number;
+  /** Total registrations by source/package (all payment statuses). */
   social: number;
   workshop: number;
   workshop_individual: number;
   workshop_bareng_teman: number;
   alumni: number;
+  /**
+   * Paid + on_progress counts by source/package.
+   * Used by Students Overview primary visualization.
+   */
+  social_committed: number;
+  workshop_committed: number;
+  workshop_individual_committed: number;
+  workshop_bareng_teman_committed: number;
+  alumni_committed: number;
   secure_seat_yes: number;
   secure_seat_undecided: number;
   secure_seat_no: number;
@@ -120,6 +130,11 @@ const EMPTY_PARTICIPANT_COUNTS: ParticipantProgramCounts = {
   workshop_individual: 0,
   workshop_bareng_teman: 0,
   alumni: 0,
+  social_committed: 0,
+  workshop_committed: 0,
+  workshop_individual_committed: 0,
+  workshop_bareng_teman_committed: 0,
+  alumni_committed: 0,
   secure_seat_yes: 0,
   secure_seat_undecided: 0,
   secure_seat_no: 0,
@@ -171,6 +186,9 @@ export async function getParticipantCountsByProgramIds(
 
     bucket.total += 1;
 
+    const isCommitted =
+      row.payment_status === "paid" || row.payment_status === "on_progress";
+
     if (row.payment_status === "paid") {
       bucket.paid += 1;
     } else if (row.payment_status === "on_progress") {
@@ -181,16 +199,21 @@ export async function getParticipantCountsByProgramIds(
 
     if (row.registration_source === "social") {
       bucket.social += 1;
+      if (isCommitted) bucket.social_committed += 1;
     } else if (row.registration_source === "workshop_promo") {
       bucket.workshop += 1;
+      if (isCommitted) bucket.workshop_committed += 1;
     } else if (row.registration_source === "alumni") {
       bucket.alumni += 1;
+      if (isCommitted) bucket.alumni_committed += 1;
     }
 
     if (row.selected_package === "individual") {
       bucket.workshop_individual += 1;
+      if (isCommitted) bucket.workshop_individual_committed += 1;
     } else if (row.selected_package === "bareng_teman") {
       bucket.workshop_bareng_teman += 1;
+      if (isCommitted) bucket.workshop_bareng_teman_committed += 1;
     }
 
     if (row.secure_seat_interest === "yes") {

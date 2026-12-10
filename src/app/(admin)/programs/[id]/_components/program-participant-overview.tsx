@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Copy, Phone } from "lucide-react";
 import { toast } from "sonner";
+import { InfoPopover } from "@/components/molecules/info-popover";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -30,6 +31,8 @@ type OverviewStat = {
   title: string;
   value: number;
   dotClassName: string;
+  /** Total registrations (all statuses). Info icon shows when total > value. */
+  totalValue?: number;
 };
 
 const PENDING_PREVIEW_LIMIT = 3;
@@ -57,7 +60,15 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-function OverviewStatCell({ title, value, dotClassName }: OverviewStat) {
+function OverviewStatCell({
+  title,
+  value,
+  dotClassName,
+  totalValue,
+}: OverviewStat) {
+  const showTotalInfo =
+    typeof totalValue === "number" && totalValue > value;
+
   return (
     <div>
       <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
@@ -65,7 +76,21 @@ function OverviewStatCell({ title, value, dotClassName }: OverviewStat) {
           className={cn("h-2 w-2 shrink-0 rounded-full", dotClassName)}
           aria-hidden
         />
-        {title}
+        <span>{title}</span>
+        {showTotalInfo ? (
+          <InfoPopover
+            title={title}
+            triggerLabel={`Show total ${title} registrations`}
+            contentClassName="w-56"
+          >
+            <p className="px-1 py-0.5 text-sm text-muted-foreground">
+              Total registration:{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {totalValue}
+              </span>
+            </p>
+          </InfoPopover>
+        ) : null}
       </p>
       <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
         {value}
@@ -270,25 +295,32 @@ export function ProgramParticipantOverview({
   const sourceStats: OverviewStat[] = [
     {
       title: "Social",
-      value: counts?.social ?? 0,
+      value: counts?.social_committed ?? 0,
+      totalValue: counts?.social ?? 0,
       dotClassName: SOURCE_DOT_CLASSES.default,
     },
     {
       title: "Individual",
-      value: counts?.workshop_individual ?? 0,
+      value: counts?.workshop_individual_committed ?? 0,
+      totalValue: counts?.workshop_individual ?? 0,
       dotClassName: SOURCE_DOT_CLASSES.individual,
     },
     {
       title: "Bareng teman",
-      value: counts?.workshop_bareng_teman ?? 0,
+      value: counts?.workshop_bareng_teman_committed ?? 0,
+      totalValue: counts?.workshop_bareng_teman ?? 0,
       dotClassName: SOURCE_DOT_CLASSES.bareng_teman,
     },
     {
       title: "Alumni",
-      value: counts?.alumni ?? 0,
+      value: counts?.alumni_committed ?? 0,
+      totalValue: counts?.alumni ?? 0,
       dotClassName: SOURCE_DOT_CLASSES.alumni,
     },
   ];
+
+  const totalPaid =
+    (counts?.paid ?? 0) + (counts?.on_progress ?? 0);
 
   const secureSeatStats: OverviewStat[] = [
     {
@@ -328,9 +360,16 @@ export function ProgramParticipantOverview({
               {cardTitle}
             </CardTitle>
             {!isLoading ? (
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {counts?.total ?? 0} participant
-                {(counts?.total ?? 0) === 1 ? "" : "s"}
+              <span className="flex flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5 text-sm tabular-nums text-muted-foreground">
+                <span>
+                  {counts?.total ?? 0} participant
+                  {(counts?.total ?? 0) === 1 ? "" : "s"}
+                </span>
+                {!showWorkshopLayout ? (
+                  <span className="font-bold text-foreground">
+                    Total Paid: {totalPaid}
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </div>
