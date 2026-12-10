@@ -16,11 +16,16 @@ import {
 import { PROGRAM_PRICE_TONE_CLASSES } from "@/constants/registration-offers";
 import { cn } from "@/lib/utils";
 import type { Participant } from "@/services/participants.service";
+import {
+  listOnProgressTenorParticipants,
+  type OnProgressTenorParticipant,
+} from "@/utils/incomplete-tenor";
 import { isBootcampProgram } from "@/utils/programs";
 import { toTitleCase } from "@/utils/string";
 import { useProgram } from "../_hooks/useProgram";
 import { useProgramParticipantCounts } from "../_hooks/use-program-participant-counts";
 import { useParticipants } from "../participants/_hooks/use-participants";
+import { usePayments } from "../payments/_hooks/use-payments";
 
 type ProgramParticipantOverviewProps = {
   programId: string;
@@ -33,6 +38,11 @@ type OverviewStat = {
   dotClassName: string;
   /** Total registrations (all statuses). Info icon shows when total > value. */
   totalValue?: number;
+  /** Custom info popover body (e.g. on-progress participant list). */
+  infoContent?: ReactNode;
+  infoTitle?: ReactNode;
+  infoTriggerLabel?: string;
+  infoContentClassName?: string;
 };
 
 const PENDING_PREVIEW_LIMIT = 3;
@@ -60,14 +70,95 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
+function formatPaidTenorLabel(
+  paidTenor: number | null,
+  tenor: number | null,
+): string {
+  if (paidTenor == null) return "No tenor data";
+  if (tenor == null) return `Paid ${paidTenor}x`;
+  return `${paidTenor}/${tenor} paid`;
+}
+
+function OnProgressParticipantsList({
+  items,
+  isLoading,
+}: {
+  items: OnProgressTenorParticipant[];
+  isLoading: boolean;
+}) {
+  if (isLoading) {
+    return (
+      <div className="space-y-2 p-1">
+        {Array.from({ length: 2 }).map((_, index) => (
+          <div
+            key={`on-progress-skeleton-${index}`}
+            className="h-12 animate-pulse rounded-md bg-muted"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <p className="px-1 py-0.5 text-sm text-muted-foreground">
+        No on-progress participants.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="space-y-1.5">
+      {items.map((item) => {
+        const name = toTitleCase(item.name) || "Unnamed participant";
+        return (
+          <li
+            key={item.participantId}
+            className="rounded-md border border-border bg-muted/30 px-3 py-2"
+          >
+            <p className="text-sm font-medium text-foreground">{name}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {item.phone ? (
+                <button
+                  type="button"
+                  onClick={() => copyPhone(item.phone!)}
+                  className="group inline-flex max-w-full items-center gap-1.5 text-left transition-colors hover:text-brand-royal"
+                  title="Copy phone"
+                >
+                  <Phone className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="tabular-nums">{item.phone}</span>
+                  <Copy className="h-3 w-3 shrink-0 opacity-70 transition-opacity group-hover:opacity-100" />
+                  <span className="sr-only">Copy phone number</span>
+                </button>
+              ) : (
+                <span>No phone number</span>
+              )}
+              <span className="font-medium tabular-nums text-foreground">
+                {formatPaidTenorLabel(item.paidTenor, item.tenor)}
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function OverviewStatCell({
   title,
   value,
   dotClassName,
   totalValue,
+  infoContent,
+  infoTitle,
+  infoTriggerLabel,
+  infoContentClassName,
 }: OverviewStat) {
   const showTotalInfo =
-    typeof totalValue === "number" && totalValue > value;
+    infoContent == null &&
+    typeof totalValue === "number" &&
+    totalValue > value;
+  const showCustomInfo = infoContent != null;
 
   return (
     <div>
@@ -77,6 +168,15 @@ function OverviewStatCell({
           aria-hidden
         />
         <span>{title}</span>
+        {showCustomInfo ? (
+          <InfoPopover
+            title={infoTitle ?? title}
+            triggerLabel={infoTriggerLabel ?? `Show ${title} details`}
+            contentClassName={infoContentClassName}
+          >
+            {infoContent}
+          </InfoPopover>
+        ) : null}
         {showTotalInfo ? (
           <InfoPopover
             title={title}
@@ -256,6 +356,8 @@ export function ProgramParticipantOverview({
     data: participants = [],
     isLoading: isParticipantsLoading,
   } = useParticipants(programId);
+  const { data: payments = [], isLoading: isPaymentsLoading } =
+    usePayments(programId);
 
   const pendingParticipants = participants
     .filter((participant) => participant.payment_status === "pending")
@@ -266,9 +368,15 @@ export function ProgramParticipantOverview({
       }),
     );
 
+  const onProgressParticipants = listOnProgressTenorParticipants(
+    participants,
+    payments,
+  );
+
   const isLoading = isProgramLoading || isCountsLoading;
   const isBootcamp = isBootcampProgram(program?.type);
   const isWorkshop = program?.type === "workshop";
+  const onProgressCount = counts?.on_progress ?? 0;
 
   if (!isLoading && !isBootcamp && !isWorkshop) {
     return null;
@@ -282,8 +390,21 @@ export function ProgramParticipantOverview({
     },
     {
       title: "On progress",
-      value: counts?.on_progress ?? 0,
+      value: onProgressCount,
       dotClassName: "bg-sky-600",
+      ...(onProgressCount > 0
+        ? {
+            infoTitle: `On progress · ${onProgressCount}`,
+            infoTriggerLabel: "Show on-progress participants",
+            infoContentClassName: "w-80",
+            infoContent: (
+              <OnProgressParticipantsList
+                items={onProgressParticipants}
+                isLoading={isParticipantsLoading || isPaymentsLoading}
+              />
+            ),
+          }
+        : {}),
     },
     {
       title: "Pending",
