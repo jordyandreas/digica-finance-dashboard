@@ -48,7 +48,7 @@ export function coursesColumns({
     },
     {
       accessorKey: "price_label",
-      header: "Price",
+      header: "Price (Rp)",
       enableSorting: true,
       cell: (course) => (
         <span className="text-muted-foreground">

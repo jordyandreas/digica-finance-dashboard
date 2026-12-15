@@ -67,23 +67,23 @@ export function CourseForm({ form, onSlugManualEdit }: CourseFormProps) {
         <TextInputController
           form={form}
           name="price_label"
-          label="Price label"
+          label="Price label (Rp)"
           placeholder="Rp 499.000"
-          description="Shown to learners."
+          description="Shown to learners. Use Rupiah, e.g. Rp 499.000."
         />
         <TextInputController
           form={form}
           name="compare_at_price_label"
-          label="Compare-at price label"
+          label="Compare-at price (Rp)"
           placeholder="Rp 799.000"
-          description="Optional strike-through price."
+          description="Optional strike-through price in Rupiah."
         />
         <TextInputController
           form={form}
           name="price_idr"
-          label="Price (IDR)"
+          label="Price (IDR number)"
           placeholder="499000"
-          description="Numeric, for ops/WhatsApp only."
+          description="Numeric IDR for ops/WhatsApp only (no Rp / dots)."
           componentProps={{
             input: { type: "number", min: 0, inputMode: "numeric" },
           }}
