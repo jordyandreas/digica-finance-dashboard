@@ -2,6 +2,7 @@
 
 import { ReactElement } from "react";
 import {
+  Award,
   BookOpen,
   FolderKanban,
   GraduationCap,
@@ -12,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { usePendingCertificateCount } from "@/app/(admin)/certificates/_hooks/use-course-completions";
 import { useActiveCourses } from "@/app/(admin)/courses/_hooks/use-courses";
 import { useActivePrograms } from "@/app/(admin)/programs/_hooks/use-programs";
 import type { ProgramType } from "@/services/programs.service";
@@ -36,6 +38,7 @@ export type MenuItem = {
   hasSubmenu?: boolean;
   isLoadingItems?: boolean;
   emptySubmenuMessage?: string;
+  badgeCount?: number;
 };
 
 export function useDashboardMenus() {
@@ -43,6 +46,7 @@ export function useDashboardMenus() {
     useActivePrograms(5);
   const { data: activeCourses = [], isLoading: isLoadingCourses } =
     useActiveCourses(5);
+  const { data: pendingCertificates = 0 } = usePendingCertificateCount();
 
   const menus: MenuItem[] = [
     {
@@ -65,12 +69,6 @@ export function useDashboardMenus() {
       })),
     },
     {
-      label: "Articles",
-      pathname: "/articles",
-      icon: <BookOpen className="h-5 w-5" />,
-      items: [],
-    },
-    {
       label: "Courses",
       pathname: "/courses",
       icon: <GraduationCap className="h-5 w-5" />,
@@ -90,10 +88,24 @@ export function useDashboardMenus() {
       items: [],
     },
     {
+      label: "Articles",
+      pathname: "/articles",
+      icon: <BookOpen className="h-5 w-5" />,
+      items: [],
+    },
+    {
       label: "Entitlements",
       pathname: "/entitlements",
       icon: <KeyRound className="h-5 w-5" />,
       items: [],
+    },
+    {
+      label: "Certificates",
+      pathname: "/certificates",
+      icon: <Award className="h-5 w-5" />,
+      items: [],
+      badgeCount:
+        pendingCertificates > 0 ? pendingCertificates : undefined,
     },
   ];
 

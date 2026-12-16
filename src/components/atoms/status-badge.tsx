@@ -39,6 +39,10 @@ const STATUS_STYLES: Record<string, string> = {
   // LMS entitlements
   revoked: pill("bg-rose-100", "text-rose-700"),
   expired: pill("bg-amber-100", "text-amber-700"),
+
+  // LMS certificates
+  pending_certificate: pill("bg-amber-100", "text-amber-800"),
+  issued: pill("bg-emerald-100", "text-emerald-700"),
 };
 
 const PAYMENT_STATUS_SET = new Set<string>(PAYMENT_STATUSES);

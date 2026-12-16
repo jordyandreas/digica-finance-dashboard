@@ -350,7 +350,7 @@ export function SelectController<
               </Typography>
             )}
 
-            <div className="flex min-w-0 items-end gap-1 w-full">
+            <div className="mt-2 flex min-w-0 w-full items-end gap-1">
               {searchable ? (
                 <SearchableSelectField
                   triggerId={triggerId}

@@ -223,15 +223,22 @@ function SidebarNavItem({
       <Link
         href={item.pathname}
         className={cn(
-          "flex items-center justify-center rounded-lg p-2 text-sm font-medium transition-colors",
+          "relative flex items-center justify-center rounded-lg p-2 text-sm font-medium transition-colors",
           isActive
             ? "bg-primary text-primary-foreground"
             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         )}
-        title={item.label}
+        title={
+          item.badgeCount
+            ? `${item.label} (${item.badgeCount} pending)`
+            : item.label
+        }
       >
         {item.icon}
         <span className="sr-only">{item.label}</span>
+        {item.badgeCount ? (
+          <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500" />
+        ) : null}
       </Link>
     );
   }
@@ -308,9 +315,25 @@ function SidebarNavItem({
       )}
     >
       {item.icon}
-      <Typography variant="body2" tagName="span" className="text-inherit">
+      <Typography
+        variant="body2"
+        tagName="span"
+        className="min-w-0 flex-1 truncate text-inherit"
+      >
         {item.label}
       </Typography>
+      {item.badgeCount ? (
+        <span
+          className={cn(
+            "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums",
+            isActive
+              ? "bg-primary-foreground/20 text-primary-foreground"
+              : "bg-amber-100 text-amber-800",
+          )}
+        >
+          {item.badgeCount > 99 ? "99+" : item.badgeCount}
+        </span>
+      ) : null}
     </Link>
   );
 }

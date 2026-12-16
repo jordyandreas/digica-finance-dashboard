@@ -6,6 +6,7 @@ import { entitlementsColumns } from "./columns";
 
 interface EntitlementsTableProps {
   data: LmsEntitlementListItem[];
+  onEdit: (entitlement: LmsEntitlementListItem) => void;
   onRevoke: (entitlement: LmsEntitlementListItem) => void;
   onReactivate: (entitlement: LmsEntitlementListItem) => void;
   pendingId?: string | null;
@@ -13,11 +14,17 @@ interface EntitlementsTableProps {
 
 export function EntitlementsTable({
   data,
+  onEdit,
   onRevoke,
   onReactivate,
   pendingId,
 }: EntitlementsTableProps) {
-  const columns = entitlementsColumns({ onRevoke, onReactivate, pendingId });
+  const columns = entitlementsColumns({
+    onEdit,
+    onRevoke,
+    onReactivate,
+    pendingId,
+  });
 
   return (
     <DataTable

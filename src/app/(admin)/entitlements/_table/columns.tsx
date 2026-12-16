@@ -1,19 +1,22 @@
 "use client";
 
-import { RotateCcw, ShieldOff } from "lucide-react";
+import { Pencil, RotateCcw, ShieldOff } from "lucide-react";
 import { Button } from "@/components/atoms/button";
+import { CopyableText } from "@/components/atoms/copyable-text";
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ColumnDef } from "@/components/molecules/data-table/data-table.types";
 import type { LmsEntitlementListItem } from "@/services/entitlements.service";
 import { formatDateTime } from "@/utils/date";
 
 interface EntitlementsColumnsProps {
+  onEdit: (entitlement: LmsEntitlementListItem) => void;
   onRevoke: (entitlement: LmsEntitlementListItem) => void;
   onReactivate: (entitlement: LmsEntitlementListItem) => void;
   pendingId?: string | null;
 }
 
 export function entitlementsColumns({
+  onEdit,
   onRevoke,
   onReactivate,
   pendingId,
@@ -24,20 +27,32 @@ export function entitlementsColumns({
       header: "Learner",
       enableSorting: true,
       cell: (item) => {
-        const label =
+        const name =
           item.user_full_name?.trim() ||
           item.user_email?.trim() ||
           "No name";
         return (
-          <div className="space-y-0.5">
-            <p className="font-medium">{label}</p>
-            {item.user_email ? (
-              <p className="text-xs text-muted-foreground">{item.user_email}</p>
-            ) : (
-              <p className="font-mono text-xs text-muted-foreground">
-                {item.user_id}
-              </p>
-            )}
+          <div className="min-w-[14rem] space-y-1">
+            <CopyableText
+              value={name}
+              label="Name"
+              valueClassName="font-medium text-foreground"
+            />
+            <div className="text-xs text-muted-foreground">
+              <CopyableText
+                value={item.user_email}
+                emptyLabel="—"
+                label="Email"
+              />
+            </div>
+            <div className="text-xs text-muted-foreground">
+              <CopyableText
+                value={item.user_phone}
+                emptyLabel="—"
+                label="Phone"
+                valueClassName="tabular-nums"
+              />
+            </div>
           </div>
         );
       },
@@ -82,6 +97,19 @@ export function entitlementsColumns({
       enableSorting: false,
       cell: (item) => (
         <div className="flex justify-end gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pendingId === item.id}
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit(item);
+            }}
+          >
+            <Pencil className="h-4 w-4" />
+            Edit
+          </Button>
           {item.status === "active" ? (
             <Button
               type="button"

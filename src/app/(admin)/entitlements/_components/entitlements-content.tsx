@@ -20,6 +20,7 @@ import { type PaginationMeta } from "@/types/pagination";
 import { getMutationErrorMessage } from "../../courses/_hooks/use-courses-actions";
 import { useEntitlementMutations } from "../_hooks/use-entitlement-mutations";
 import { EntitlementsTable } from "../_table";
+import { EditEntitlementModal } from "./edit-entitlement-modal";
 import { GrantEntitlementForm } from "./grant-entitlement-form";
 
 interface EntitlementsContentProps {
@@ -61,6 +62,7 @@ export function EntitlementsContent({
 }: EntitlementsContentProps) {
   const { revokeMutation, updateMutation } = useEntitlementMutations();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LmsEntitlementListItem | null>(null);
   const revokeConfirmation = useDeleteConfirmation<LmsEntitlementListItem>({
     title: "Revoke access?",
     description: "The learner will lose access to this course immediately.",
@@ -115,6 +117,34 @@ export function EntitlementsContent({
       console.error("Error reactivating entitlement:", updateError);
       toast.error(
         getMutationErrorMessage(updateError, "Failed to reactivate access."),
+      );
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  const handleSaveEdit = async (input: {
+    course_id: string;
+    ends_at: string | null;
+    notes: string;
+  }) => {
+    if (!editing) return;
+    setPendingId(editing.id);
+    try {
+      await updateMutation.mutateAsync({
+        id: editing.id,
+        input: {
+          course_id: input.course_id,
+          ends_at: input.ends_at,
+          notes: input.notes,
+        },
+      });
+      toast.success("Entitlement updated");
+      setEditing(null);
+    } catch (updateError) {
+      console.error("Error updating entitlement:", updateError);
+      toast.error(
+        getMutationErrorMessage(updateError, "Failed to update entitlement."),
       );
     } finally {
       setPendingId(null);
@@ -176,6 +206,7 @@ export function EntitlementsContent({
               <>
                 <EntitlementsTable
                   data={entitlements}
+                  onEdit={setEditing}
                   onRevoke={handleRevoke}
                   onReactivate={handleReactivate}
                   pendingId={pendingId}
@@ -201,6 +232,17 @@ export function EntitlementsContent({
         confirmLabel="Revoke"
         onConfirm={handleConfirmRevoke}
         isLoading={revokeMutation.isPending}
+      />
+
+      <EditEntitlementModal
+        open={Boolean(editing)}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        entitlement={editing}
+        courses={courses}
+        isSaving={updateMutation.isPending && pendingId === editing?.id}
+        onSave={handleSaveEdit}
       />
     </>
   );

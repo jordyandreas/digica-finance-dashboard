@@ -26,6 +26,7 @@ export interface LmsEntitlementListItem extends LmsEntitlement {
   course_slug: string | null;
   user_full_name: string | null;
   user_email: string | null;
+  user_phone: string | null;
 }
 
 export interface EntitlementsPaginatedParams extends PaginationParams {
@@ -44,6 +45,7 @@ export interface GrantEntitlementInput {
 
 export interface UpdateEntitlementInput {
   status?: EntitlementStatus;
+  course_id?: string;
   ends_at?: string | null;
   notes?: string | null;
 }
@@ -99,6 +101,7 @@ export async function getEntitlementsPaginated({
   const userIds = [...new Set(rows.map((row) => row.user_id))];
   const names = new Map<string, string | null>();
   const emails = new Map<string, string | null>();
+  const phones = new Map<string, string | null>();
 
   if (userIds.length) {
     try {
@@ -113,27 +116,35 @@ export async function getEntitlementsPaginated({
             id: string;
             email: string | null;
             full_name: string | null;
+            phone?: string | null;
           }>;
         };
         for (const user of payload.data ?? []) {
           names.set(user.id, user.full_name);
           emails.set(user.id, user.email);
+          phones.set(user.id, user.phone?.trim() || null);
         }
       }
     } catch {
       // Fall through to profiles-only enrichment below.
     }
 
-    if (names.size === 0) {
+    if (names.size === 0 || phones.size === 0) {
       const { data: profiles } = await supabase
         .from("profiles")
-        .select("id, full_name")
+        .select("id, full_name, phone")
         .in("id", userIds);
       for (const profile of (profiles ?? []) as Array<{
         id: string;
         full_name: string | null;
+        phone: string | null;
       }>) {
-        names.set(profile.id, profile.full_name);
+        if (!names.has(profile.id)) {
+          names.set(profile.id, profile.full_name);
+        }
+        if (!phones.has(profile.id)) {
+          phones.set(profile.id, profile.phone?.trim() || null);
+        }
       }
     }
   }
@@ -145,6 +156,7 @@ export async function getEntitlementsPaginated({
       course_slug: course?.slug ?? null,
       user_full_name: names.get(entitlement.user_id) ?? null,
       user_email: emails.get(entitlement.user_id) ?? null,
+      user_phone: phones.get(entitlement.user_id) ?? null,
     }),
   );
 
@@ -154,6 +166,7 @@ export async function getEntitlementsPaginated({
       [
         item.user_full_name,
         item.user_email,
+        item.user_phone,
         item.user_id,
         item.course_title,
         item.notes,
@@ -223,6 +236,7 @@ export async function updateEntitlement(
     granted_by: await getCurrentUserId(),
   };
   if (input.status !== undefined) payload.status = input.status;
+  if (input.course_id !== undefined) payload.course_id = input.course_id;
   if ("ends_at" in input) payload.ends_at = input.ends_at ?? null;
   if ("notes" in input) payload.notes = input.notes?.trim() || null;
 
@@ -232,6 +246,16 @@ export async function updateEntitlement(
     .eq("id", id)
     .select("*")
     .single();
+
+  if (error?.code === "23505") {
+    return {
+      data: null,
+      error: makeError(
+        "This learner already has an entitlement for that course.",
+        "ENTITLEMENT_COURSE_EXISTS",
+      ),
+    };
+  }
 
   return { data: data as LmsEntitlement | null, error };
 }

@@ -9,6 +9,7 @@ export interface UserBatchItem {
   id: string;
   email: string | null;
   full_name: string | null;
+  phone: string | null;
 }
 
 /**
@@ -58,25 +59,30 @@ export async function POST(request: NextRequest) {
 
     const { data: profiles } = await admin
       .from("profiles")
-      .select("id, full_name")
+      .select("id, full_name, phone")
       .in("id", ids);
 
     const profileNames = new Map<string, string | null>();
+    const profilePhones = new Map<string, string | null>();
     for (const profile of (profiles ?? []) as Array<{
       id: string;
       full_name: string | null;
+      phone: string | null;
     }>) {
       profileNames.set(profile.id, profile.full_name);
+      profilePhones.set(profile.id, profile.phone);
     }
 
     const items = await Promise.all(
       ids.map(async (id): Promise<UserBatchItem> => {
+        const phone = profilePhones.get(id)?.trim() || null;
         const { data, error } = await admin.auth.admin.getUserById(id);
         if (error || !data.user) {
           return {
             id,
             email: null,
             full_name: profileNames.get(id) ?? null,
+            phone,
           };
         }
 
@@ -90,6 +96,7 @@ export async function POST(request: NextRequest) {
           id,
           email: data.user.email ?? null,
           full_name: profileName || metaName || null,
+          phone,
         };
       }),
     );
