@@ -2,26 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GraduationCap, Layers, Presentation, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Typography } from "@/components/atoms/typography";
 import { cn } from "@/lib/utils";
-import type { ProgramType } from "@/services/programs.service";
 
-const PROGRAM_TYPE_ICONS: Record<ProgramType, LucideIcon> = {
-  bootcamp: GraduationCap,
-  mini_bootcamp: Layers,
-  workshop: Presentation,
-};
-
-export type SidebarProgramItem = {
+export type SidebarSubmenuItem = {
   label: string;
   pathname: string;
-  type: ProgramType;
+  Icon: LucideIcon;
 };
 
 interface SidebarProgramListProps {
-  items: SidebarProgramItem[];
+  items: SidebarSubmenuItem[];
   isLoading?: boolean;
+  emptyMessage?: string;
   className?: string;
   itemClassName?: string;
 }
@@ -29,6 +23,7 @@ interface SidebarProgramListProps {
 export function SidebarProgramList({
   items,
   isLoading = false,
+  emptyMessage = "No active items",
   className,
   itemClassName,
 }: SidebarProgramListProps) {
@@ -55,7 +50,7 @@ export function SidebarProgramList({
           tagName="span"
           className="text-muted-foreground"
         >
-          No active programs
+          {emptyMessage}
         </Typography>
       </div>
     );
@@ -64,10 +59,10 @@ export function SidebarProgramList({
   return (
     <div className={cn("space-y-1", className)}>
       {items.map((item) => {
-        const programId = extractProgramId(item.pathname);
+        const entityPrefix = extractEntityPrefix(item.pathname);
         const isActive =
-          Boolean(programId) && pathname.includes(`/programs/${programId}`);
-        const Icon = PROGRAM_TYPE_ICONS[item.type];
+          Boolean(entityPrefix) && pathname.startsWith(entityPrefix);
+        const Icon = item.Icon;
 
         return (
           <Link
@@ -97,7 +92,8 @@ export function SidebarProgramList({
   );
 }
 
-function extractProgramId(pathname: string): string {
-  const match = pathname.match(/\/programs\/([^/]+)/);
+/** `/programs/abc/overview` → `/programs/abc`; `/courses/abc/edit` → `/courses/abc` */
+function extractEntityPrefix(itemPathname: string): string {
+  const match = itemPathname.match(/^(\/[^/]+\/[^/]+)/);
   return match?.[1] ?? "";
 }

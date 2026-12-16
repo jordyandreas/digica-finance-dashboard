@@ -4,15 +4,29 @@ import { TextInputController } from "@/components/controllers/text-input-control
 import { TextareaController } from "@/components/controllers/textarea-controller";
 import { SelectController } from "@/components/controllers/select-controller";
 import { COURSE_LEVEL_OPTIONS } from "@/constants/course-levels";
+import { useNumberInput } from "@/hooks/use-number-input";
+import type { LmsInstructor } from "@/services/instructors.service";
 import type { CourseEditorForm } from "../_hooks/use-course-editor-form";
+import { CourseInstructorsField } from "./course-instructors-field";
 
 interface CourseFormProps {
   form: CourseEditorForm;
   onSlugManualEdit?: () => void;
+  instructors?: LmsInstructor[];
+  instructorsLoading?: boolean;
 }
 
-export function CourseForm({ form, onSlugManualEdit }: CourseFormProps) {
+export function CourseForm({
+  form,
+  onSlugManualEdit,
+  instructors = [],
+  instructorsLoading = false,
+}: CourseFormProps) {
   const isPurchasable = form.watch("is_purchasable");
+  const priceLabel = form.watch("price_label");
+  const compareAtPriceLabel = form.watch("compare_at_price_label");
+  const priceIdr = form.watch("price_idr");
+  const { formatNumberValue, createNumberInputHandler } = useNumberInput();
 
   return (
     <div className="space-y-6">
@@ -67,25 +81,50 @@ export function CourseForm({ form, onSlugManualEdit }: CourseFormProps) {
         <TextInputController
           form={form}
           name="price_label"
-          label="Price label (Rp)"
-          placeholder="Rp 499.000"
-          description="Shown to learners. Use Rupiah, e.g. Rp 499.000."
+          label="Price label"
+          placeholder="e.g. 499.000"
+          description="Shown to learners."
+          componentProps={{
+            input: {
+              type: "text",
+              inputMode: "numeric",
+              value: formatNumberValue(priceLabel),
+              onChange: createNumberInputHandler(form, "price_label", true),
+            },
+          }}
         />
         <TextInputController
           form={form}
           name="compare_at_price_label"
-          label="Compare-at price (Rp)"
-          placeholder="Rp 799.000"
-          description="Optional strike-through price in Rupiah."
+          label="Compare-at price"
+          placeholder="e.g. 799.000"
+          description="Optional strike-through price. Digits only."
+          componentProps={{
+            input: {
+              type: "text",
+              inputMode: "numeric",
+              value: formatNumberValue(compareAtPriceLabel),
+              onChange: createNumberInputHandler(
+                form,
+                "compare_at_price_label",
+                true,
+              ),
+            },
+          }}
         />
         <TextInputController
           form={form}
           name="price_idr"
-          label="Price (IDR number)"
-          placeholder="499000"
-          description="Numeric IDR for ops/WhatsApp only (no Rp / dots)."
+          label="Price (IDR)"
+          placeholder="e.g. 499.000"
+          description="Numeric IDR for ops/WhatsApp. Digits only."
           componentProps={{
-            input: { type: "number", min: 0, inputMode: "numeric" },
+            input: {
+              type: "text",
+              inputMode: "numeric",
+              value: formatNumberValue(priceIdr),
+              onChange: createNumberInputHandler(form, "price_idr", true),
+            },
           }}
         />
       </div>
@@ -113,26 +152,10 @@ export function CourseForm({ form, onSlugManualEdit }: CourseFormProps) {
         componentProps={{ textarea: { rows: 3 } }}
       />
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <TextInputController
-          form={form}
-          name="instructor_name"
-          label="Instructor name"
-          placeholder="Instructor name"
-        />
-        <TextInputController
-          form={form}
-          name="instructor_credentials"
-          label="Instructor credentials"
-          placeholder="e.g. Senior Data Analyst at ..."
-        />
-      </div>
-
-      <TextInputController
+      <CourseInstructorsField
         form={form}
-        name="instructor_avatar_url"
-        label="Instructor avatar URL"
-        placeholder="https://..."
+        instructors={instructors}
+        isLoading={instructorsLoading}
       />
 
       <TextareaController
@@ -140,8 +163,17 @@ export function CourseForm({ form, onSlugManualEdit }: CourseFormProps) {
         name="outcomes"
         label="Learning outcomes"
         placeholder="One outcome per line"
-        description="One outcome per line."
+        description="Shown under “What you’ll achieve”. One outcome per line."
         componentProps={{ textarea: { rows: 5 } }}
+      />
+
+      <TextareaController
+        form={form}
+        name="included_benefits"
+        label="What's included"
+        placeholder="Lifetime access to this course plan."
+        description="Plan benefits near the buy CTA (e.g. lifetime access). One benefit per line."
+        componentProps={{ textarea: { rows: 4 } }}
       />
     </div>
   );

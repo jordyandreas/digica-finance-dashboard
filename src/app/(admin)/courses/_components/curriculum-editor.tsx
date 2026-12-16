@@ -17,6 +17,7 @@ import type {
   CurriculumModuleInput,
   LmsCourseDetail,
 } from "@/services/courses.service";
+import type { LmsInstructor } from "@/services/instructors.service";
 import { cn } from "@/lib/utils";
 import { slugifyFromTitle } from "@/utils/slugify";
 import {
@@ -48,6 +49,7 @@ export function createEmptyLesson(): LessonDraftState {
     cover_image_url: "",
     video_url: "",
     content: "",
+    instructor_id: "",
   };
 }
 
@@ -72,6 +74,7 @@ export function mapCourseToCurriculumDraft(
       cover_image_url: lesson.cover_image_url ?? "",
       video_url: lesson.media.video_url,
       content: lesson.media.content,
+      instructor_id: lesson.instructor_id ?? "",
     })),
   }));
 }
@@ -91,6 +94,7 @@ export function mapCurriculumDraftToInput(
       cover_image_url: lesson.cover_image_url,
       video_url: normalizeYouTubeVideoRef(lesson.video_url),
       content: lesson.content,
+      instructor_id: lesson.instructor_id.trim() || null,
     })),
   }));
 }
@@ -128,12 +132,16 @@ function Field({
 interface CurriculumEditorProps {
   modules: ModuleDraftState[];
   onChange: (modules: ModuleDraftState[]) => void;
+  instructors?: LmsInstructor[];
+  instructorsLoading?: boolean;
   disabled?: boolean;
 }
 
 export function CurriculumEditor({
   modules,
   onChange,
+  instructors = [],
+  instructorsLoading = false,
   disabled = false,
 }: CurriculumEditorProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -267,6 +275,9 @@ export function CurriculumEditor({
               const isOpen = expanded.has(lesson.key);
               const videoId = extractYouTubeVideoId(lesson.video_url);
               const videoInvalid = !isValidYouTubeVideoRef(lesson.video_url);
+              const lessonInstructor = instructors.find(
+                (item) => item.id === lesson.instructor_id,
+              );
 
               return (
                 <div
@@ -287,6 +298,11 @@ export function CurriculumEditor({
                       <span className="truncate text-sm font-medium">
                         {lessonIndex + 1}. {lesson.title || "Untitled lesson"}
                       </span>
+                      {lessonInstructor ? (
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          · {lessonInstructor.name}
+                        </span>
+                      ) : null}
                       {lesson.duration_minutes > 0 ? (
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {lesson.duration_minutes} min
@@ -410,7 +426,36 @@ export function CurriculumEditor({
                           }
                         />
                       </Field>
-                      <Field label="Cover image URL">
+                      <Field
+                        label="Instructor"
+                        hint="Who teaches this sub-bab. Shown on the LMS lesson page."
+                      >
+                        <select
+                          className={inputClassName}
+                          value={lesson.instructor_id}
+                          disabled={disabled || instructorsLoading}
+                          onChange={(event) =>
+                            updateLesson(courseModule.key, lesson.key, {
+                              instructor_id: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">
+                            {instructorsLoading
+                              ? "Loading instructors…"
+                              : "No instructor"}
+                          </option>
+                          {instructors.map((instructor) => (
+                            <option key={instructor.id} value={instructor.id}>
+                              {instructor.name}
+                              {instructor.role
+                                ? ` — ${instructor.role}`
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field label="Cover image URL" className="sm:col-span-2">
                         <input
                           className={inputClassName}
                           value={lesson.cover_image_url}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { useParams } from "next/navigation";
 import { CourseEditor } from "../../_components/course-editor";
 import { useCourse } from "../../_hooks/use-courses";
@@ -22,5 +23,9 @@ export default function EditCoursePage() {
   }
 
   // Key on id so curriculum draft state resets only when switching courses.
-  return <CourseEditor key={course.id} course={course} />;
+  return (
+    <Suspense fallback={<div className="text-muted-foreground">Loading…</div>}>
+      <CourseEditor key={course.id} course={course} />
+    </Suspense>
+  );
 }

@@ -21,22 +21,31 @@ const optionalWholeNumber = (message: string) =>
     .trim()
     .refine((value) => value === "" || /^\d+$/.test(value), { message });
 
+const optionalNonNegativeInt = z
+  .number({ message: "Enter a whole number" })
+  .int("Enter a whole number")
+  .nonnegative("Cannot be negative")
+  .optional();
+
 export const courseFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required"),
   slug: courseSlugSchema,
   description: z.string().trim(),
   level: z.enum(COURSE_LEVELS, { message: "Level is required" }),
-  price_label: z.string().trim(),
-  compare_at_price_label: z.string().trim(),
-  price_idr: optionalWholeNumber("Enter price as a whole number (IDR)"),
+  /** Display price amount (formatted with Rp on save). */
+  price_label: optionalNonNegativeInt,
+  /** Strike-through price amount (formatted with Rp on save). */
+  compare_at_price_label: optionalNonNegativeInt,
+  price_idr: optionalNonNegativeInt,
   is_purchasable: z.boolean(),
   whatsapp_offer_message: z.string().trim(),
   sessions: optionalWholeNumber("Enter sessions as a whole number"),
-  instructor_name: z.string().trim(),
-  instructor_credentials: z.string().trim(),
-  instructor_avatar_url: z.string().trim(),
+  /** Ordered instructor ids assigned to this course. */
+  instructor_ids: z.array(z.string().uuid()),
   /** One learning outcome per line. */
   outcomes: z.string(),
+  /** One plan benefit per line (e.g. lifetime access). */
+  included_benefits: z.string(),
 });
 
 export type CourseFormValues = z.infer<typeof courseFormSchema>;
@@ -47,17 +56,34 @@ export function buildDefaultCourseFormValues(): CourseFormValues {
     slug: "",
     description: "",
     level: "beginner",
-    price_label: "",
-    compare_at_price_label: "",
-    price_idr: "",
+    price_label: undefined,
+    compare_at_price_label: undefined,
+    price_idr: undefined,
     is_purchasable: true,
     whatsapp_offer_message: "",
     sessions: "",
-    instructor_name: "",
-    instructor_credentials: "",
-    instructor_avatar_url: "",
+    instructor_ids: [],
     outcomes: "",
+    included_benefits: [
+      "Lifetime access to this course plan.",
+      "Self-paced video lessons — learn anytime.",
+      "Full curriculum and materials included.",
+    ].join("\n"),
   };
+}
+
+/** Digits-only parse for legacy label strings like "Rp 499.000". */
+export function parseIdrAmount(
+  value: string | number | null | undefined,
+): number | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined;
+  }
+  if (value == null) return undefined;
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return undefined;
+  const parsed = Number.parseInt(digits, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 export function parseOptionalInt(value: string): number | null {
@@ -107,6 +133,13 @@ export const lessonDraftSchema = z.object({
     .trim()
     .refine(isValidYouTubeVideoRef, "Paste a valid YouTube link or video id"),
   content: z.string(),
+  /** Instructor for this sub-bab; empty string = unset. */
+  instructor_id: z
+    .string()
+    .refine(
+      (value) => value === "" || z.string().uuid().safeParse(value).success,
+      "Pick a valid instructor",
+    ),
 });
 
 export const moduleDraftSchema = z.object({

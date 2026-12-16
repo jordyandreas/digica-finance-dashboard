@@ -6,6 +6,7 @@ import {
   buildDefaultCourseFormValues,
   courseFormSchema,
   outcomesToInput,
+  parseIdrAmount,
   parseOptionalInt,
   parseOutcomesInput,
   type CourseFormValues,
@@ -14,7 +15,13 @@ import type {
   CreateCourseInput,
   LmsCourse,
 } from "@/services/courses.service";
+import { formatNumber } from "@/utils/number";
 import { slugifyFromTitle } from "@/utils/slugify";
+
+function formatIdrLabel(amount: number | undefined): string | null {
+  if (amount == null) return null;
+  return `Rp ${formatNumber(amount)}`;
+}
 
 export function mapCourseToFormValues(course: LmsCourse): CourseFormValues {
   return {
@@ -22,16 +29,15 @@ export function mapCourseToFormValues(course: LmsCourse): CourseFormValues {
     slug: course.slug,
     description: course.description ?? "",
     level: course.level,
-    price_label: course.price_label ?? "",
-    compare_at_price_label: course.compare_at_price_label ?? "",
-    price_idr: course.price_idr != null ? String(course.price_idr) : "",
+    price_label: parseIdrAmount(course.price_label),
+    compare_at_price_label: parseIdrAmount(course.compare_at_price_label),
+    price_idr: course.price_idr ?? undefined,
     is_purchasable: course.is_purchasable,
     whatsapp_offer_message: course.whatsapp_offer_message ?? "",
     sessions: course.sessions != null ? String(course.sessions) : "",
-    instructor_name: course.instructor_name ?? "",
-    instructor_credentials: course.instructor_credentials ?? "",
-    instructor_avatar_url: course.instructor_avatar_url ?? "",
+    instructor_ids: course.instructor_ids ?? [],
     outcomes: outcomesToInput(course.outcomes),
+    included_benefits: outcomesToInput(course.included_benefits),
   };
 }
 
@@ -44,16 +50,18 @@ export function mapFormValuesToInput(
     title: values.title,
     description: values.description,
     level: values.level,
-    price_label: nullable(values.price_label),
-    compare_at_price_label: nullable(values.compare_at_price_label),
-    price_idr: parseOptionalInt(values.price_idr),
+    price_label: formatIdrLabel(values.price_label),
+    compare_at_price_label: formatIdrLabel(values.compare_at_price_label),
+    price_idr: values.price_idr ?? null,
     is_purchasable: values.is_purchasable,
     whatsapp_offer_message: nullable(values.whatsapp_offer_message),
     sessions: parseOptionalInt(values.sessions),
-    instructor_name: nullable(values.instructor_name),
-    instructor_credentials: nullable(values.instructor_credentials),
-    instructor_avatar_url: nullable(values.instructor_avatar_url),
+    instructor_name: null,
+    instructor_credentials: null,
+    instructor_avatar_url: null,
+    instructor_ids: values.instructor_ids,
     outcomes: parseOutcomesInput(values.outcomes),
+    included_benefits: parseOutcomesInput(values.included_benefits),
   };
 }
 

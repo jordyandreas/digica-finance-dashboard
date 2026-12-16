@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BackButton } from "@/components/atoms/back-button";
 import { Button } from "@/components/atoms/button";
@@ -12,10 +13,22 @@ import { COURSE_LEVEL_LABELS } from "@/constants/course-levels";
 import { useDeleteConfirmation } from "@/hooks/use-delete-confirmation";
 import { validateCurriculum, type CourseFormValues } from "@/schemas/course-schema";
 import {
+  buildDefaultPracticeAssignmentFormValues,
+  practiceAssignmentFormSchema,
+  type PracticeAssignmentFormValues,
+} from "@/schemas/practice-assignment-schema";
+import {
   getCourseById,
   getCourseBySlug,
   type LmsCourseDetail,
 } from "@/services/courses.service";
+import { getPracticeAssignmentByCourseId } from "@/services/practice-assignments.service";
+import { listInstructors } from "@/services/instructors.service";
+import {
+  CourseEditorTabs,
+  parseCourseEditorTab,
+  type CourseEditorTabId,
+} from "./course-editor-tabs";
 import {
   CurriculumEditor,
   mapCourseToCurriculumDraft,
@@ -23,12 +36,17 @@ import {
   type ModuleDraftState,
 } from "./curriculum-editor";
 import { CourseForm } from "./course-form";
+import { PracticeAssignmentEditor } from "./practice-assignment-editor";
 import {
   mapFormValuesToInput,
   useCourseEditorForm,
 } from "../_hooks/use-course-editor-form";
 import { getMutationErrorMessage } from "../_hooks/use-courses-actions";
 import { useCourseMutations } from "../_hooks/use-course-mutations";
+import {
+  practiceAssignmentQueryKey,
+  usePracticeAssignmentMutations,
+} from "../_hooks/use-practice-assignment-mutations";
 
 interface CourseEditorProps {
   course?: LmsCourseDetail | null;
@@ -37,6 +55,8 @@ interface CourseEditorProps {
 
 export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const {
     createMutation,
     updateMutation,
@@ -55,9 +75,103 @@ export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
     isCreate,
   });
 
+  const requestedTab = parseCourseEditorTab(searchParams.get("tab"));
+  const activeTab: CourseEditorTabId = isCreate ? "overview" : requestedTab;
+  const lockedTabIds: CourseEditorTabId[] = isCreate
+    ? ["curriculum", "practice-assignment"]
+    : [];
+
+  const setActiveTab = (tab: CourseEditorTabId) => {
+    if (isCreate && tab !== "overview") return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === "overview") {
+      params.delete("tab");
+    } else {
+      params.set("tab", tab);
+    }
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  // Create page only supports Overview — drop stale ?tab= from the URL.
+  useEffect(() => {
+    if (!isCreate || !searchParams.get("tab")) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("tab");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [isCreate, pathname, router, searchParams]);
+
+  // Old Final Project tab links → Overview.
+  useEffect(() => {
+    if (searchParams.get("tab") !== "final-project") return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("tab");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  const instructorsQuery = useQuery({
+    queryKey: ["lms-instructors", "active"],
+    queryFn: async () => {
+      const { data, error } = await listInstructors({ activeOnly: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const practiceAssignmentQuery = useQuery({
+    queryKey: practiceAssignmentQueryKey(course?.id ?? "new"),
+    enabled: Boolean(course?.id),
+    queryFn: async () => {
+      if (!course?.id) return null;
+      const { data, error } = await getPracticeAssignmentByCourseId(course.id);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const {
+    upsertMutation: upsertPracticeAssignmentMutation,
+    deleteMutation: deletePracticeAssignmentMutation,
+  } = usePracticeAssignmentMutations(course?.id ?? "");
+
   const [curriculum, setCurriculum] = useState<ModuleDraftState[]>(() =>
     course ? mapCourseToCurriculumDraft(course) : [],
   );
+
+  const [practiceAssignmentForm, setPracticeAssignmentForm] =
+    useState<PracticeAssignmentFormValues>(
+      buildDefaultPracticeAssignmentFormValues,
+    );
+
+  useEffect(() => {
+    const assignment = practiceAssignmentQuery.data;
+    if (!assignment) {
+      setPracticeAssignmentForm(buildDefaultPracticeAssignmentFormValues());
+      return;
+    }
+    setPracticeAssignmentForm({
+      title: assignment.title,
+      background: assignment.background,
+      mission: assignment.mission,
+      tables_note: assignment.tables_note,
+      deliverables: assignment.deliverables,
+      setup_guide_title: assignment.setup_guide_title,
+      setup_guide_url: assignment.setup_guide_url,
+      is_published: assignment.is_published,
+      tasks: assignment.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        difficulty: task.difficulty,
+        context: task.context,
+        question: task.question,
+        why_it_matters: task.why_it_matters,
+        hint: task.hint,
+      })),
+    });
+  }, [practiceAssignmentQuery.data]);
 
   const isBusy =
     createMutation.isPending ||
@@ -65,7 +179,9 @@ export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
     deleteMutation.isPending ||
     publishMutation.isPending ||
     unpublishMutation.isPending ||
-    replaceCurriculumMutation.isPending;
+    replaceCurriculumMutation.isPending ||
+    upsertPracticeAssignmentMutation.isPending ||
+    deletePracticeAssignmentMutation.isPending;
 
   const isPublished = !isCreate && course?.status === "published";
 
@@ -198,6 +314,72 @@ export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
     }
   };
 
+  const handleSavePracticeAssignment = async () => {
+    if (!course) return;
+
+    const parsed = practiceAssignmentFormSchema.safeParse(practiceAssignmentForm);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      toast.error(issue?.message ?? "Please fix the practice assignment form");
+      return;
+    }
+
+    try {
+      const saved = await upsertPracticeAssignmentMutation.mutateAsync({
+        title: parsed.data.title,
+        background: parsed.data.background,
+        mission: parsed.data.mission,
+        tables_note: parsed.data.tables_note,
+        deliverables: parsed.data.deliverables,
+        setup_guide_title: parsed.data.setup_guide_title,
+        setup_guide_url: parsed.data.setup_guide_url,
+        is_published: parsed.data.is_published,
+        tasks: parsed.data.tasks,
+      });
+      if (saved) {
+        setPracticeAssignmentForm({
+          title: saved.title,
+          background: saved.background,
+          mission: saved.mission,
+          tables_note: saved.tables_note,
+          deliverables: saved.deliverables,
+          setup_guide_title: saved.setup_guide_title,
+          setup_guide_url: saved.setup_guide_url,
+          is_published: saved.is_published,
+          tasks: saved.tasks.map((task) => ({
+            id: task.id,
+            title: task.title,
+            difficulty: task.difficulty,
+            context: task.context,
+            question: task.question,
+            why_it_matters: task.why_it_matters,
+            hint: task.hint,
+          })),
+        });
+      }
+      toast.success("Practice assignment saved");
+    } catch (error) {
+      console.error("Error saving practice assignment:", error);
+      toast.error(
+        getMutationErrorMessage(error, "Failed to save practice assignment."),
+      );
+    }
+  };
+
+  const handleDeletePracticeAssignment = async () => {
+    if (!course || !practiceAssignmentQuery.data) return;
+    try {
+      await deletePracticeAssignmentMutation.mutateAsync();
+      setPracticeAssignmentForm(buildDefaultPracticeAssignmentFormValues());
+      toast.success("Practice assignment removed");
+    } catch (error) {
+      console.error("Error deleting practice assignment:", error);
+      toast.error(
+        getMutationErrorMessage(error, "Failed to remove practice assignment."),
+      );
+    }
+  };
+
   return (
     <>
       <div className="space-y-8">
@@ -218,79 +400,97 @@ export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
           </div>
         </div>
 
-        <Card className="p-6">
-          <CourseForm form={form} onSlugManualEdit={() => setSlugTouched(true)} />
-        </Card>
+        <CourseEditorTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          lockedTabIds={lockedTabIds}
+        />
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-between">
-          <div className="flex flex-col gap-3 sm:flex-row">
+        {activeTab === "overview" ? (
+          <section className="space-y-6">
+            <Card className="p-6">
+              <CourseForm
+                form={form}
+                onSlugManualEdit={() => setSlugTouched(true)}
+                instructors={instructorsQuery.data ?? []}
+                instructorsLoading={instructorsQuery.isPending}
+              />
+            </Card>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row">
+                {isCreate ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => handleCreate(false)}
+                    >
+                      Save draft
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleCreate(true)}
+                    >
+                      Publish
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={handleSaveDetails}
+                    >
+                      Save details
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={handlePublishToggle}
+                    >
+                      {isPublished ? "Unpublish" : "Publish"}
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              {!isCreate && course ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={isBusy || isPublished}
+                  title={
+                    isPublished
+                      ? "Unpublish the course before deleting it"
+                      : undefined
+                  }
+                  onClick={() =>
+                    deleteConfirmation.openConfirmation(
+                      course,
+                      `Delete "${course.title}"?`,
+                      "This removes the course, its modules, and lessons. Courses with entitlements cannot be deleted.",
+                    )
+                  }
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </div>
+
             {isCreate ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={() => handleCreate(false)}
-                >
-                  Save draft
-                </Button>
-                <Button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => handleCreate(true)}
-                >
-                  Publish
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={handleSaveDetails}
-                >
-                  Save details
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={handlePublishToggle}
-                >
-                  {isPublished ? "Unpublish" : "Publish"}
-                </Button>
-              </>
-            )}
-          </div>
+              <p className="text-sm text-muted-foreground">
+                Save the course first to unlock Curriculum and Practice
+                assignment.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
 
-          {!isCreate && course ? (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isBusy || isPublished}
-              title={
-                isPublished
-                  ? "Unpublish the course before deleting it"
-                  : undefined
-              }
-              onClick={() =>
-                deleteConfirmation.openConfirmation(
-                  course,
-                  `Delete "${course.title}"?`,
-                  "This removes the course, its modules, and lessons. Courses with entitlements cannot be deleted.",
-                )
-              }
-            >
-              Delete
-            </Button>
-          ) : null}
-        </div>
-
-        {isCreate ? (
-          <p className="text-sm text-muted-foreground">
-            Save the course first, then add modules and lessons on the edit page.
-          </p>
-        ) : (
+        {activeTab === "curriculum" && !isCreate && course ? (
           <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -313,10 +513,69 @@ export function CourseEditor({ course, isCreate = false }: CourseEditorProps) {
             <CurriculumEditor
               modules={curriculum}
               onChange={setCurriculum}
+              instructors={instructorsQuery.data ?? []}
+              instructorsLoading={instructorsQuery.isPending}
               disabled={isBusy}
             />
           </section>
-        )}
+        ) : null}
+
+        {activeTab === "practice-assignment" && !isCreate && course ? (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">
+                  Practice assignment
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  TheLook case brief + Intermediate / Advanced questions. Not
+                  graded — no learner upload.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {practiceAssignmentQuery.data ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBusy}
+                    onClick={handleDeletePracticeAssignment}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  disabled={isBusy || practiceAssignmentQuery.isPending}
+                  onClick={handleSavePracticeAssignment}
+                >
+                  Save practice assignment
+                </Button>
+              </div>
+            </div>
+
+            {practiceAssignmentQuery.isPending ? (
+              <p className="text-sm text-muted-foreground">
+                Loading practice assignment…
+              </p>
+            ) : practiceAssignmentQuery.isError ? (
+              <p className="text-sm text-destructive">
+                Could not load practice assignment. Apply the{" "}
+                <span className="font-mono text-xs">
+                  lms_practice_assignments
+                </span>{" "}
+                migration if you have not yet.
+              </p>
+            ) : (
+              <Card className="p-4 sm:p-6">
+                <PracticeAssignmentEditor
+                  value={practiceAssignmentForm}
+                  onChange={setPracticeAssignmentForm}
+                  disabled={isBusy}
+                />
+              </Card>
+            )}
+          </section>
+        ) : null}
       </div>
 
       <DeleteConfirmationModal

@@ -3,10 +3,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { DEFAULT_PAGE_SIZE } from "@/components/molecules/data-table/data-table-pagination-control";
 import {
+  getActiveCourses,
   getCourseById,
   getCourseOptions,
   getCoursesPaginated,
   type CoursesPaginatedParams,
+  type LmsCourse,
   type LmsCourseDetail,
 } from "@/services/courses.service";
 
@@ -31,6 +33,8 @@ export const coursesPaginatedQueryKey = (
 
 export const courseQueryKey = (id: string) => ["courses", id] as const;
 export const courseOptionsQueryKey = ["courses", "options"] as const;
+export const activeCoursesQueryKey = (limit: number) =>
+  ["courses", "active", limit] as const;
 
 export function useCoursesPaginated(
   page = 1,
@@ -82,5 +86,21 @@ export function useCourseOptions() {
       }
       return data ?? [];
     },
+  });
+}
+
+export function useActiveCourses(limit = 5) {
+  return useQuery<
+    Array<Pick<LmsCourse, "id" | "title" | "slug" | "status" | "level">>
+  >({
+    queryKey: activeCoursesQueryKey(limit),
+    queryFn: async () => {
+      const { data, error } = await getActiveCourses(limit);
+      if (error) {
+        throw error;
+      }
+      return data ?? [];
+    },
+    staleTime: 60_000,
   });
 }

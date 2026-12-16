@@ -30,6 +30,9 @@ export interface LmsCourse {
   instructor_credentials: string | null;
   instructor_avatar_url: string | null;
   outcomes: string[];
+  included_benefits: string[];
+  /** Ordered instructor ids assigned to this course (from junction table). */
+  instructor_ids: string[];
   created_at: string;
   updated_at: string;
 }
@@ -53,6 +56,8 @@ export interface LmsLessonDetail {
   duration_minutes: number;
   cover_image_url: string | null;
   sort_order: number;
+  /** Instructor for this lesson/sub-bab (nullable). */
+  instructor_id: string | null;
   media: LmsLessonMedia;
 }
 
@@ -85,6 +90,8 @@ export type CreateCourseInput = Pick<
   | "instructor_credentials"
   | "instructor_avatar_url"
   | "outcomes"
+  | "included_benefits"
+  | "instructor_ids"
 >;
 
 export type UpdateCourseInput = Partial<CreateCourseInput>;
@@ -98,6 +105,8 @@ export interface CurriculumLessonInput {
   cover_image_url: string;
   video_url: string;
   content: string;
+  /** Empty / null clears the lesson instructor. */
+  instructor_id: string | null;
 }
 
 export interface CurriculumModuleInput {
@@ -129,16 +138,31 @@ function toPostgrestError(error: unknown): PostgrestError {
   return makeError("Unexpected error", "UNEXPECTED");
 }
 
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
 function mapCourseRow(row: Record<string, unknown>): LmsCourse {
-  const { lms_modules: _modules, ...rest } = row;
+  const {
+    lms_modules: _modules,
+    lms_course_instructors: rawAssignments,
+    ...rest
+  } = row;
   void _modules;
+
+  const assignments = Array.isArray(rawAssignments)
+    ? ([...rawAssignments] as Array<{ instructor_id?: string; sort_order?: number }>)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((item) => item.instructor_id)
+        .filter((id): id is string => typeof id === "string")
+    : [];
+
   return {
-    ...(rest as unknown as LmsCourse),
-    outcomes: Array.isArray(rest.outcomes)
-      ? (rest.outcomes as unknown[]).filter(
-          (item): item is string => typeof item === "string",
-        )
-      : [],
+    ...(rest as unknown as Omit<LmsCourse, "outcomes" | "included_benefits" | "instructor_ids">),
+    outcomes: asStringArray(rest.outcomes),
+    included_benefits: asStringArray(rest.included_benefits),
+    instructor_ids: assignments,
   };
 }
 
@@ -156,12 +180,25 @@ function buildCoursePayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) {
-      payload[key] = value;
-    }
+    if (value === undefined) continue;
+    // Junction table — handled separately via replaceCourseInstructors.
+    if (key === "instructor_ids") continue;
+    payload[key] = value;
   }
   payload.updated_at = new Date().toISOString();
   return payload;
+}
+
+async function syncCourseInstructors(
+  courseId: string,
+  instructorIds: string[] | undefined,
+): Promise<PostgrestError | null> {
+  if (instructorIds === undefined) return null;
+  const { replaceCourseInstructors } = await import(
+    "@/services/instructors.service"
+  );
+  const { error } = await replaceCourseInstructors(courseId, instructorIds);
+  return error;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,7 +220,9 @@ export async function getCoursesPaginated({
 
   let query = supabase
     .from("lms_courses")
-    .select("*, lms_modules(id, lms_lessons(id))");
+    .select(
+      "*, lms_modules(id, lms_lessons(id)), lms_course_instructors(instructor_id, sort_order)",
+    );
 
   if (status !== "all") {
     query = query.eq("status", status);
@@ -233,6 +272,26 @@ export async function getCoursesPaginated({
   };
 }
 
+/** Published courses for sidebar submenu (newest first). */
+export async function getActiveCourses(limit = 5): Promise<{
+  data: Array<Pick<LmsCourse, "id" | "title" | "slug" | "status" | "level">> | null;
+  error: PostgrestError | null;
+}> {
+  const { data, error } = await supabase
+    .from("lms_courses")
+    .select("id, title, slug, status, level")
+    .eq("status", "published")
+    .order("updated_at", { ascending: false })
+    .limit(limit);
+
+  return {
+    data: (data ?? null) as Array<
+      Pick<LmsCourse, "id" | "title" | "slug" | "status" | "level">
+    > | null,
+    error,
+  };
+}
+
 /** Lightweight list for selects (id + title). */
 export async function getCourseOptions(): Promise<{
   data: Array<Pick<LmsCourse, "id" | "title" | "slug" | "status">> | null;
@@ -259,11 +318,12 @@ export async function getCourseById(id: string): Promise<{
     .from("lms_courses")
     .select(
       `*,
+      lms_course_instructors ( instructor_id, sort_order ),
       lms_modules (
         id, course_id, title, sort_order,
         lms_lessons (
           id, module_id, slug, title, excerpt, duration_minutes,
-          cover_image_url, sort_order,
+          cover_image_url, sort_order, instructor_id,
           lms_lesson_media ( video_url, content )
         )
       )`,
@@ -336,13 +396,24 @@ export async function createCourse(input: CreateCourseInput): Promise<{
   data: LmsCourse | null;
   error: PostgrestError | null;
 }> {
+  const { instructor_ids: instructorIds, ...courseInput } = input;
   const { data, error } = await supabase
     .from("lms_courses")
-    .insert(buildCoursePayload(input))
+    .insert(buildCoursePayload(courseInput))
     .select("*")
     .single();
 
-  return { data: data ? mapCourseRow(data) : null, error };
+  if (error || !data) {
+    return { data: null, error };
+  }
+
+  const syncError = await syncCourseInstructors(data.id as string, instructorIds);
+  if (syncError) {
+    return { data: null, error: syncError };
+  }
+
+  const detail = await getCourseById(data.id as string);
+  return { data: detail.data, error: detail.error };
 }
 
 export async function updateCourse(
@@ -352,14 +423,25 @@ export async function updateCourse(
   data: LmsCourse | null;
   error: PostgrestError | null;
 }> {
+  const { instructor_ids: instructorIds, ...courseInput } = input;
   const { data, error } = await supabase
     .from("lms_courses")
-    .update(buildCoursePayload(input))
+    .update(buildCoursePayload(courseInput))
     .eq("id", id)
     .select("*")
     .single();
 
-  return { data: data ? mapCourseRow(data) : null, error };
+  if (error || !data) {
+    return { data: null, error };
+  }
+
+  const syncError = await syncCourseInstructors(id, instructorIds);
+  if (syncError) {
+    return { data: null, error: syncError };
+  }
+
+  const detail = await getCourseById(id);
+  return { data: detail.data, error: detail.error };
 }
 
 export async function publishCourse(id: string) {
@@ -532,6 +614,7 @@ export async function replaceCurriculum(
           excerpt: lesson.excerpt.trim(),
           duration_minutes: lesson.duration_minutes,
           cover_image_url: lesson.cover_image_url.trim() || null,
+          instructor_id: lesson.instructor_id?.trim() || null,
           sort_order: lessonIndex,
         };
         if (lesson.id && existingLessonIds.has(lesson.id)) {

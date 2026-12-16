@@ -33,6 +33,13 @@ interface DashboardSidebarProps {
 
 const FLYOUT_CLOSE_DELAY_MS = 150;
 
+function buildInitialOpenMenus(pathname: string): Record<string, boolean> {
+  return {
+    "/programs": pathname.startsWith("/programs"),
+    "/courses": pathname.startsWith("/courses"),
+  };
+}
+
 export function DashboardSidebar({
   isCollapsed,
   onToggle,
@@ -40,17 +47,31 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const menus = useDashboardMenus();
-  const [isProgramsOpen, setIsProgramsOpen] = useState(() =>
-    pathname.startsWith("/programs"),
+  const [openMenus, setOpenMenus] = useState(() =>
+    buildInitialOpenMenus(pathname),
   );
   const [prevPathname, setPrevPathname] = useState(pathname);
 
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    if (pathname.startsWith("/programs")) {
-      setIsProgramsOpen(true);
-    }
+    setOpenMenus((prev) => {
+      const next = { ...prev };
+      if (pathname.startsWith("/programs")) {
+        next["/programs"] = true;
+      }
+      if (pathname.startsWith("/courses")) {
+        next["/courses"] = true;
+      }
+      return next;
+    });
   }
+
+  const toggleMenu = (menuPath: string) => {
+    setOpenMenus((prev) => ({
+      ...prev,
+      [menuPath]: !prev[menuPath],
+    }));
+  };
 
   return (
     <aside
@@ -118,8 +139,8 @@ export function DashboardSidebar({
             item={item}
             isCollapsed={isCollapsed}
             pathname={pathname}
-            isProgramsOpen={isProgramsOpen}
-            onTogglePrograms={() => setIsProgramsOpen((open) => !open)}
+            isSubmenuOpen={Boolean(openMenus[item.pathname])}
+            onToggleSubmenu={() => toggleMenu(item.pathname)}
           />
         ))}
       </nav>
@@ -173,24 +194,24 @@ interface SidebarNavItemProps {
   item: MenuItem;
   isCollapsed: boolean;
   pathname: string;
-  isProgramsOpen: boolean;
-  onTogglePrograms: () => void;
+  isSubmenuOpen: boolean;
+  onToggleSubmenu: () => void;
 }
 
 function SidebarNavItem({
   item,
   isCollapsed,
   pathname,
-  isProgramsOpen,
-  onTogglePrograms,
+  isSubmenuOpen,
+  onToggleSubmenu,
 }: SidebarNavItemProps) {
-  const isProgramsItem = item.pathname === "/programs";
+  const hasSubmenu = Boolean(item.hasSubmenu);
   const isActive =
     pathname === item.pathname || pathname.startsWith(`${item.pathname}/`);
 
-  if (isCollapsed && isProgramsItem) {
+  if (isCollapsed && hasSubmenu) {
     return (
-      <CollapsedProgramsNavItem
+      <CollapsedSubmenuNavItem
         item={item}
         isActive={isActive}
       />
@@ -215,7 +236,7 @@ function SidebarNavItem({
     );
   }
 
-  if (isProgramsItem) {
+  if (hasSubmenu) {
     return (
       <div>
         <div
@@ -241,31 +262,34 @@ function SidebarNavItem({
           </Link>
           <button
             type="button"
-            onClick={onTogglePrograms}
+            onClick={onToggleSubmenu}
             className={cn(
               "mr-1 rounded-md p-1.5 transition-colors",
               isActive
                 ? "hover:bg-primary-foreground/10"
                 : "hover:bg-accent",
             )}
-            aria-expanded={isProgramsOpen}
+            aria-expanded={isSubmenuOpen}
             aria-label={
-              isProgramsOpen ? "Hide programs submenu" : "Show programs submenu"
+              isSubmenuOpen
+                ? `Hide ${item.label.toLowerCase()} submenu`
+                : `Show ${item.label.toLowerCase()} submenu`
             }
           >
             <ChevronDown
               className={cn(
                 "h-4 w-4 transition-transform",
-                isProgramsOpen && "rotate-180",
+                isSubmenuOpen && "rotate-180",
               )}
             />
           </button>
         </div>
-        {isProgramsOpen && (
+        {isSubmenuOpen && (
           <div className="relative ml-4 mt-1 border-l border-brand-periwinkle/60 pl-3">
             <SidebarProgramList
               items={item.items}
               isLoading={item.isLoadingItems}
+              emptyMessage={item.emptySubmenuMessage}
             />
           </div>
         )}
@@ -291,15 +315,15 @@ function SidebarNavItem({
   );
 }
 
-interface CollapsedProgramsNavItemProps {
+interface CollapsedSubmenuNavItemProps {
   item: MenuItem;
   isActive: boolean;
 }
 
-function CollapsedProgramsNavItem({
+function CollapsedSubmenuNavItem({
   item,
   isActive,
-}: CollapsedProgramsNavItemProps) {
+}: CollapsedSubmenuNavItemProps) {
   const [open, setOpen] = useState(false);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -366,6 +390,7 @@ function CollapsedProgramsNavItem({
         <SidebarProgramList
           items={item.items}
           isLoading={item.isLoadingItems}
+          emptyMessage={item.emptySubmenuMessage}
         />
       </PopoverContent>
     </Popover>
