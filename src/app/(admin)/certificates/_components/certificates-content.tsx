@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import {
   DataTableFilters,
@@ -15,9 +13,9 @@ import {
 import type { LmsCourse } from "@/services/courses.service";
 import type { LmsCourseCompletionListItem } from "@/services/course-completions.service";
 import { type PaginationMeta } from "@/types/pagination";
-import { getMutationErrorMessage } from "../../courses/_hooks/use-courses-actions";
-import { useCourseCompletionMutations } from "../_hooks/use-course-completion-mutations";
+import { useCertificatesActions } from "../_hooks/use-certificates-actions";
 import { CourseCompletionsTable } from "../_table";
+import { IssueCertificateModal } from "./issue-certificate-modal";
 
 interface CertificatesContentProps {
   completions: LmsCourseCompletionListItem[];
@@ -56,25 +54,9 @@ export function CertificatesContent({
   isPending = false,
   isFetching = false,
 }: CertificatesContentProps) {
-  const { markIssuedMutation } = useCourseCompletionMutations();
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const actions = useCertificatesActions();
   const showSkeleton = isPending && completions.length === 0;
   const total = pagination?.total ?? completions.length;
-
-  const handleMarkIssued = async (item: LmsCourseCompletionListItem) => {
-    setPendingId(item.id);
-    try {
-      await markIssuedMutation.mutateAsync({ id: item.id });
-      toast.success("Marked as issued");
-    } catch (markError) {
-      console.error("Error marking certificate issued:", markError);
-      toast.error(
-        getMutationErrorMessage(markError, "Failed to mark as issued."),
-      );
-    } finally {
-      setPendingId(null);
-    }
-  };
 
   const courseFilterOptions = [
     { label: "All courses", value: CERTIFICATE_COURSE_ALL },
@@ -86,8 +68,9 @@ export function CertificatesContent({
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Certificates</h1>
         <p className="text-muted-foreground">
-          Learners who finished every lesson. Issue e-certificates within 5–7
-          business days, then mark issued here.
+          Learners who finished every lesson. Upload the e-certificate PDF when
+          issuing (within 5–7 business days). Learners download from My
+          Certificates in the LMS.
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           Showing {total} completion{total === 1 ? "" : "s"}
@@ -132,8 +115,11 @@ export function CertificatesContent({
             <>
               <CourseCompletionsTable
                 data={completions}
-                onMarkIssued={handleMarkIssued}
-                pendingId={pendingId}
+                onIssue={actions.openIssueModal}
+                onReplace={actions.openReplaceModal}
+                onDownload={actions.handleDownloadPdf}
+                pendingId={actions.pendingId}
+                downloadingId={actions.downloadingId}
               />
               <DataTablePaginationControl
                 currentPage={pagination?.page ?? page}
@@ -146,6 +132,17 @@ export function CertificatesContent({
           )}
         </Card>
       </div>
+
+      <IssueCertificateModal
+        open={Boolean(actions.issueTarget)}
+        mode={actions.issueMode}
+        item={actions.issueTarget}
+        isPending={actions.isIssuePending}
+        onOpenChange={(open) => {
+          if (!open) actions.closeIssueModal();
+        }}
+        onConfirm={actions.handleConfirmIssue}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, Download, FileUp, Replace } from "lucide-react";
 import { Button } from "@/components/atoms/button";
 import { CopyableText } from "@/components/atoms/copyable-text";
 import { StatusBadge } from "@/components/atoms/status-badge";
@@ -9,13 +9,19 @@ import type { LmsCourseCompletionListItem } from "@/services/course-completions.
 import { formatDateTime } from "@/utils/date";
 
 interface CourseCompletionsColumnsProps {
-  onMarkIssued: (item: LmsCourseCompletionListItem) => void;
+  onIssue: (item: LmsCourseCompletionListItem) => void;
+  onReplace: (item: LmsCourseCompletionListItem) => void;
+  onDownload: (item: LmsCourseCompletionListItem) => void;
   pendingId?: string | null;
+  downloadingId?: string | null;
 }
 
 export function courseCompletionsColumns({
-  onMarkIssued,
+  onIssue,
+  onReplace,
+  onDownload,
   pendingId,
+  downloadingId,
 }: CourseCompletionsColumnsProps): ColumnDef<LmsCourseCompletionListItem>[] {
   return [
     {
@@ -69,7 +75,14 @@ export function courseCompletionsColumns({
       accessorKey: "status",
       header: "Status",
       enableSorting: true,
-      cell: (item) => <StatusBadge status={item.status} />,
+      cell: (item) => (
+        <div className="space-y-1">
+          <StatusBadge status={item.status} />
+          {item.status === "issued" && item.certificate_storage_path ? (
+            <p className="text-xs text-muted-foreground">PDF attached</p>
+          ) : null}
+        </div>
+      ),
     },
     {
       accessorKey: "issued_at",
@@ -85,7 +98,32 @@ export function courseCompletionsColumns({
       cell: (item) => {
         if (item.status === "issued") {
           return (
-            <span className="text-xs text-muted-foreground">Issued</span>
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={
+                  !item.certificate_storage_path || downloadingId === item.id
+                }
+                onClick={() => onDownload(item)}
+                className="gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {downloadingId === item.id ? "Opening…" : "PDF"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pendingId === item.id}
+                onClick={() => onReplace(item)}
+                className="gap-1.5"
+              >
+                <Replace className="h-3.5 w-3.5" />
+                Replace
+              </Button>
+            </div>
           );
         }
         return (
@@ -94,11 +132,12 @@ export function courseCompletionsColumns({
             size="sm"
             variant="outline"
             disabled={pendingId === item.id}
-            onClick={() => onMarkIssued(item)}
+            onClick={() => onIssue(item)}
             className="gap-1.5"
           >
             <BadgeCheck className="h-3.5 w-3.5" />
-            Mark issued
+            Issue certificate
+            <FileUp className="h-3.5 w-3.5 opacity-70" />
           </Button>
         );
       },

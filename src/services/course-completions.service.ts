@@ -17,6 +17,8 @@ export interface LmsCourseCompletion {
   status: CertificateStatus;
   issued_at: string | null;
   notes: string | null;
+  certificate_storage_path: string | null;
+  certificate_file_name: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -158,22 +160,81 @@ export async function getPendingCertificateCount(): Promise<{
   return { data: count ?? 0, error: null };
 }
 
-export async function markCourseCompletionIssued(
-  id: string,
-  notes?: string | null,
-): Promise<{
+export interface MarkCourseCompletionIssuedParams {
+  id: string;
+  notes?: string | null;
+  certificateStoragePath: string;
+  certificateFileName: string;
+}
+
+export async function markCourseCompletionIssued({
+  id,
+  notes,
+  certificateStoragePath,
+  certificateFileName,
+}: MarkCourseCompletionIssuedParams): Promise<{
   data: LmsCourseCompletion | null;
-  error: PostgrestError | null;
+  error: PostgrestError | Error | null;
 }> {
+  const path = certificateStoragePath.trim();
+  const fileName = certificateFileName.trim();
+  if (!path || !fileName) {
+    return {
+      data: null,
+      error: new Error("Certificate PDF is required before issuing."),
+    };
+  }
+
   const { data, error } = await supabase
     .from("lms_course_completions")
     .update({
       status: "issued",
       issued_at: new Date().toISOString(),
       notes: notes?.trim() || null,
+      certificate_storage_path: path,
+      certificate_file_name: fileName,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) return { data: null, error };
+  return { data: data as LmsCourseCompletion, error: null };
+}
+
+export async function replaceCourseCompletionCertificate({
+  id,
+  certificateStoragePath,
+  certificateFileName,
+  notes,
+}: MarkCourseCompletionIssuedParams): Promise<{
+  data: LmsCourseCompletion | null;
+  error: PostgrestError | Error | null;
+}> {
+  const path = certificateStoragePath.trim();
+  const fileName = certificateFileName.trim();
+  if (!path || !fileName) {
+    return {
+      data: null,
+      error: new Error("Certificate PDF is required."),
+    };
+  }
+
+  const payload: Record<string, string | null> = {
+    certificate_storage_path: path,
+    certificate_file_name: fileName,
+    updated_at: new Date().toISOString(),
+  };
+  if (notes !== undefined) {
+    payload.notes = notes?.trim() || null;
+  }
+
+  const { data, error } = await supabase
+    .from("lms_course_completions")
+    .update(payload)
+    .eq("id", id)
+    .eq("status", "issued")
     .select("*")
     .single();
 

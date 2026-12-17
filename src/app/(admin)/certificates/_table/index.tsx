@@ -6,16 +6,28 @@ import { courseCompletionsColumns } from "./columns";
 
 interface CourseCompletionsTableProps {
   data: LmsCourseCompletionListItem[];
-  onMarkIssued: (item: LmsCourseCompletionListItem) => void;
+  onIssue: (item: LmsCourseCompletionListItem) => void;
+  onReplace: (item: LmsCourseCompletionListItem) => void;
+  onDownload: (item: LmsCourseCompletionListItem) => void;
   pendingId?: string | null;
+  downloadingId?: string | null;
 }
 
 export function CourseCompletionsTable({
   data,
-  onMarkIssued,
+  onIssue,
+  onReplace,
+  onDownload,
   pendingId,
+  downloadingId,
 }: CourseCompletionsTableProps) {
-  const columns = courseCompletionsColumns({ onMarkIssued, pendingId });
+  const columns = courseCompletionsColumns({
+    onIssue,
+    onReplace,
+    onDownload,
+    pendingId,
+    downloadingId,
+  });
 
   return (
     <DataTable
