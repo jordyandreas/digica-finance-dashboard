@@ -118,6 +118,34 @@ export function normalizeCourseSlug(value: string | null | undefined): string {
 // Curriculum
 // ---------------------------------------------------------------------------
 
+export const quizOptionDraftSchema = z.object({
+  id: z.string().optional(),
+  label: z.string().trim().min(1, "Option text is required"),
+  is_correct: z.boolean(),
+});
+
+export const quizQuestionDraftSchema = z
+  .object({
+    id: z.string().optional(),
+    prompt: z.string().trim().min(1, "Question prompt is required"),
+    explanation: z.string().trim(),
+    options: z
+      .array(quizOptionDraftSchema)
+      .min(2, "Each question needs at least 2 options")
+      .max(4, "Each question can have at most 4 options"),
+  })
+  .superRefine((question, ctx) => {
+    const correctCount = question.options.filter((option) => option.is_correct)
+      .length;
+    if (correctCount !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Mark exactly one correct option",
+        path: ["options"],
+      });
+    }
+  });
+
 export const lessonDraftSchema = z.object({
   id: z.string().optional(),
   slug: slugSchema,
@@ -140,6 +168,10 @@ export const lessonDraftSchema = z.object({
       (value) => value === "" || z.string().uuid().safeParse(value).success,
       "Pick a valid instructor",
     ),
+  quiz_questions: z
+    .array(quizQuestionDraftSchema)
+    .max(3, "At most 3 quiz questions per lesson")
+    .default([]),
 });
 
 export const moduleDraftSchema = z.object({
@@ -150,6 +182,8 @@ export const moduleDraftSchema = z.object({
 
 export const curriculumSchema = z.array(moduleDraftSchema);
 
+export type QuizOptionDraft = z.infer<typeof quizOptionDraftSchema>;
+export type QuizQuestionDraft = z.infer<typeof quizQuestionDraftSchema>;
 export type LessonDraft = z.infer<typeof lessonDraftSchema>;
 export type ModuleDraft = z.infer<typeof moduleDraftSchema>;
 

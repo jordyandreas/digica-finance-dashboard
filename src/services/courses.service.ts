@@ -47,6 +47,21 @@ export interface LmsLessonMedia {
   content: string;
 }
 
+export interface LmsLessonQuizOption {
+  id: string;
+  label: string;
+  is_correct: boolean;
+  sort_order: number;
+}
+
+export interface LmsLessonQuizQuestion {
+  id: string;
+  prompt: string;
+  explanation: string;
+  sort_order: number;
+  options: LmsLessonQuizOption[];
+}
+
 export interface LmsLessonDetail {
   id: string;
   module_id: string;
@@ -59,6 +74,7 @@ export interface LmsLessonDetail {
   /** Instructor for this lesson/sub-bab (nullable). */
   instructor_id: string | null;
   media: LmsLessonMedia;
+  quiz_questions: LmsLessonQuizQuestion[];
 }
 
 export interface LmsModuleDetail {
@@ -96,6 +112,19 @@ export type CreateCourseInput = Pick<
 
 export type UpdateCourseInput = Partial<CreateCourseInput>;
 
+export interface CurriculumQuizOptionInput {
+  id?: string;
+  label: string;
+  is_correct: boolean;
+}
+
+export interface CurriculumQuizQuestionInput {
+  id?: string;
+  prompt: string;
+  explanation: string;
+  options: CurriculumQuizOptionInput[];
+}
+
 export interface CurriculumLessonInput {
   id?: string;
   slug: string;
@@ -107,6 +136,7 @@ export interface CurriculumLessonInput {
   content: string;
   /** Empty / null clears the lesson instructor. */
   instructor_id: string | null;
+  quiz_questions?: CurriculumQuizQuestionInput[];
 }
 
 export interface CurriculumModuleInput {
@@ -324,7 +354,11 @@ export async function getCourseById(id: string): Promise<{
         lms_lessons (
           id, module_id, slug, title, excerpt, duration_minutes,
           cover_image_url, sort_order, instructor_id,
-          lms_lesson_media ( video_url, content )
+          lms_lesson_media ( video_url, content ),
+          lms_lesson_quiz_questions (
+            id, prompt, explanation, sort_order,
+            lms_lesson_quiz_options ( id, label, is_correct, sort_order )
+          )
         )
       )`,
     )
@@ -349,14 +383,51 @@ export async function getCourseById(id: string): Promise<{
             | LmsLessonMedia[]
             | null;
           const media = Array.isArray(mediaRaw) ? mediaRaw[0] : mediaRaw;
-          const { lms_lesson_media: _media, ...lessonRest } = rawLesson;
+          const quizRaw = (rawLesson.lms_lesson_quiz_questions ??
+            []) as Array<
+            Record<string, unknown> & {
+              lms_lesson_quiz_options?: Array<Record<string, unknown>>;
+            }
+          >;
+          const quiz_questions: LmsLessonQuizQuestion[] = quizRaw
+            .map((question) => {
+              const optionsRaw = (question.lms_lesson_quiz_options ??
+                []) as Array<Record<string, unknown>>;
+              const options: LmsLessonQuizOption[] = optionsRaw
+                .map((option) => ({
+                  id: String(option.id),
+                  label: String(option.label ?? ""),
+                  is_correct: Boolean(option.is_correct),
+                  sort_order: Number(option.sort_order ?? 0),
+                }))
+                .sort((a, b) => a.sort_order - b.sort_order);
+              return {
+                id: String(question.id),
+                prompt: String(question.prompt ?? ""),
+                explanation: String(question.explanation ?? ""),
+                sort_order: Number(question.sort_order ?? 0),
+                options,
+              };
+            })
+            .sort((a, b) => a.sort_order - b.sort_order);
+
+          const {
+            lms_lesson_media: _media,
+            lms_lesson_quiz_questions: _quiz,
+            ...lessonRest
+          } = rawLesson;
           void _media;
+          void _quiz;
           return {
-            ...(lessonRest as unknown as Omit<LmsLessonDetail, "media">),
+            ...(lessonRest as unknown as Omit<
+              LmsLessonDetail,
+              "media" | "quiz_questions"
+            >),
             media: {
               video_url: media?.video_url ?? "",
               content: media?.content ?? "",
             },
+            quiz_questions,
           };
         })
         .sort((a, b) => a.sort_order - b.sort_order);
@@ -659,6 +730,72 @@ export async function replaceCurriculum(
         .from("lms_lesson_media")
         .upsert(mediaRows, { onConflict: "lesson_id" });
       if (error) throw error;
+    }
+
+    // 5) Replace quiz questions/options per lesson (delete + insert keeps sync simple).
+    const allLessonIds = lessonIds.flat().filter(Boolean);
+    if (allLessonIds.length) {
+      const { error: deleteQuizError } = await supabase
+        .from("lms_lesson_quiz_questions")
+        .delete()
+        .in("lesson_id", allLessonIds);
+      if (deleteQuizError) throw deleteQuizError;
+    }
+
+    const questionRows: Array<{
+      lesson_id: string;
+      prompt: string;
+      explanation: string;
+      sort_order: number;
+      options: CurriculumQuizOptionInput[];
+    }> = [];
+
+    modules.forEach((courseModule, moduleIndex) => {
+      courseModule.lessons.forEach((lesson, lessonIndex) => {
+        const lessonId = lessonIds[moduleIndex][lessonIndex];
+        const questions = lesson.quiz_questions ?? [];
+        questions.forEach((question, questionIndex) => {
+          questionRows.push({
+            lesson_id: lessonId,
+            prompt: question.prompt.trim(),
+            explanation: question.explanation.trim(),
+            sort_order: questionIndex,
+            options: question.options,
+          });
+        });
+      });
+    });
+
+    if (questionRows.length) {
+      const insertedQuestions = unwrap<Array<{ id: string }>>(
+        await supabase
+          .from("lms_lesson_quiz_questions")
+          .insert(
+            questionRows.map((row) => ({
+              lesson_id: row.lesson_id,
+              prompt: row.prompt,
+              explanation: row.explanation,
+              sort_order: row.sort_order,
+            })),
+          )
+          .select("id"),
+      );
+
+      const optionRows = questionRows.flatMap((question, questionIndex) =>
+        question.options.map((option, optionIndex) => ({
+          question_id: insertedQuestions[questionIndex].id,
+          label: option.label.trim(),
+          is_correct: option.is_correct,
+          sort_order: optionIndex,
+        })),
+      );
+
+      if (optionRows.length) {
+        const { error: optionsError } = await supabase
+          .from("lms_lesson_quiz_options")
+          .insert(optionRows);
+        if (optionsError) throw optionsError;
+      }
     }
 
     await supabase

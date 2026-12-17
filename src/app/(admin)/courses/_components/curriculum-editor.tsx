@@ -12,7 +12,12 @@ import {
 import { Button } from "@/components/atoms/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import type { LessonDraft, ModuleDraft } from "@/schemas/course-schema";
+import type {
+  LessonDraft,
+  ModuleDraft,
+  QuizOptionDraft,
+  QuizQuestionDraft,
+} from "@/schemas/course-schema";
 import type {
   CurriculumModuleInput,
   LmsCourseDetail,
@@ -26,7 +31,15 @@ import {
   normalizeYouTubeVideoRef,
 } from "@/utils/youtube";
 
-export type LessonDraftState = LessonDraft & { key: string };
+export type QuizOptionDraftState = QuizOptionDraft & { key: string };
+export type QuizQuestionDraftState = Omit<QuizQuestionDraft, "options"> & {
+  key: string;
+  options: QuizOptionDraftState[];
+};
+export type LessonDraftState = Omit<LessonDraft, "quiz_questions"> & {
+  key: string;
+  quiz_questions: QuizQuestionDraftState[];
+};
 export type ModuleDraftState = Omit<ModuleDraft, "lessons"> & {
   key: string;
   lessons: LessonDraftState[];
@@ -37,6 +50,25 @@ const inputClassName =
 
 function newKey(): string {
   return crypto.randomUUID();
+}
+
+export function createEmptyQuizOption(
+  isCorrect = false,
+): QuizOptionDraftState {
+  return {
+    key: newKey(),
+    label: "",
+    is_correct: isCorrect,
+  };
+}
+
+export function createEmptyQuizQuestion(): QuizQuestionDraftState {
+  return {
+    key: newKey(),
+    prompt: "",
+    explanation: "",
+    options: [createEmptyQuizOption(true), createEmptyQuizOption(false)],
+  };
 }
 
 export function createEmptyLesson(): LessonDraftState {
@@ -50,6 +82,7 @@ export function createEmptyLesson(): LessonDraftState {
     video_url: "",
     content: "",
     instructor_id: "",
+    quiz_questions: [],
   };
 }
 
@@ -75,6 +108,18 @@ export function mapCourseToCurriculumDraft(
       video_url: lesson.media.video_url,
       content: lesson.media.content,
       instructor_id: lesson.instructor_id ?? "",
+      quiz_questions: (lesson.quiz_questions ?? []).map((question) => ({
+        key: question.id,
+        id: question.id,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        options: question.options.map((option) => ({
+          key: option.id,
+          id: option.id,
+          label: option.label,
+          is_correct: option.is_correct,
+        })),
+      })),
     })),
   }));
 }
@@ -95,6 +140,16 @@ export function mapCurriculumDraftToInput(
       video_url: normalizeYouTubeVideoRef(lesson.video_url),
       content: lesson.content,
       instructor_id: lesson.instructor_id.trim() || null,
+      quiz_questions: lesson.quiz_questions.map((question) => ({
+        id: question.id,
+        prompt: question.prompt,
+        explanation: question.explanation,
+        options: question.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          is_correct: option.is_correct,
+        })),
+      })),
     })),
   }));
 }
@@ -524,6 +579,315 @@ export function CurriculumEditor({
                           }
                         />
                       </Field>
+
+                      <div className="space-y-3 rounded-lg border border-dashed bg-background p-3 sm:col-span-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-medium">
+                              Quiz (optional)
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Up to 3 multiple-choice checks. Learners get
+                              instant feedback + explanation. Does not block
+                              lesson complete.
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                              disabled || lesson.quiz_questions.length >= 3
+                            }
+                            onClick={() =>
+                              updateLesson(courseModule.key, lesson.key, {
+                                quiz_questions: [
+                                  ...lesson.quiz_questions,
+                                  createEmptyQuizQuestion(),
+                                ],
+                              })
+                            }
+                          >
+                            <Plus className="mr-1 h-3.5 w-3.5" />
+                            Add question
+                          </Button>
+                        </div>
+
+                        {lesson.quiz_questions.length === 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            No quiz for this lesson yet.
+                          </p>
+                        ) : (
+                          <div className="space-y-4">
+                            {lesson.quiz_questions.map(
+                              (question, questionIndex) => (
+                                <div
+                                  key={question.key}
+                                  className="space-y-3 rounded-md border bg-muted/30 p-3"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                      Question {questionIndex + 1}
+                                    </p>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={disabled}
+                                      aria-label="Remove question"
+                                      onClick={() =>
+                                        updateLesson(
+                                          courseModule.key,
+                                          lesson.key,
+                                          {
+                                            quiz_questions:
+                                              lesson.quiz_questions.filter(
+                                                (item) =>
+                                                  item.key !== question.key,
+                                              ),
+                                          },
+                                        )
+                                      }
+                                    >
+                                      <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                  </div>
+                                  <Field label="Prompt">
+                                    <Textarea
+                                      rows={2}
+                                      value={question.prompt}
+                                      disabled={disabled}
+                                      onChange={(event) =>
+                                        updateLesson(
+                                          courseModule.key,
+                                          lesson.key,
+                                          {
+                                            quiz_questions:
+                                              lesson.quiz_questions.map(
+                                                (item) =>
+                                                  item.key === question.key
+                                                    ? {
+                                                        ...item,
+                                                        prompt:
+                                                          event.target.value,
+                                                      }
+                                                    : item,
+                                              ),
+                                          },
+                                        )
+                                      }
+                                    />
+                                  </Field>
+                                  <Field
+                                    label="Why / explanation"
+                                    hint="Shown after the learner answers (correct or incorrect)."
+                                  >
+                                    <Textarea
+                                      rows={2}
+                                      value={question.explanation}
+                                      disabled={disabled}
+                                      onChange={(event) =>
+                                        updateLesson(
+                                          courseModule.key,
+                                          lesson.key,
+                                          {
+                                            quiz_questions:
+                                              lesson.quiz_questions.map(
+                                                (item) =>
+                                                  item.key === question.key
+                                                    ? {
+                                                        ...item,
+                                                        explanation:
+                                                          event.target.value,
+                                                      }
+                                                    : item,
+                                              ),
+                                          },
+                                        )
+                                      }
+                                    />
+                                  </Field>
+                                  <div className="space-y-2">
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                      Options (mark exactly one correct)
+                                    </p>
+                                    {question.options.map((option) => (
+                                      <div
+                                        key={option.key}
+                                        className="flex items-center gap-2"
+                                      >
+                                        <input
+                                          type="radio"
+                                          name={`correct-${question.key}`}
+                                          className="h-4 w-4 shrink-0"
+                                          checked={option.is_correct}
+                                          disabled={disabled}
+                                          onChange={() =>
+                                            updateLesson(
+                                              courseModule.key,
+                                              lesson.key,
+                                              {
+                                                quiz_questions:
+                                                  lesson.quiz_questions.map(
+                                                    (item) =>
+                                                      item.key === question.key
+                                                        ? {
+                                                            ...item,
+                                                            options:
+                                                              item.options.map(
+                                                                (opt) => ({
+                                                                  ...opt,
+                                                                  is_correct:
+                                                                    opt.key ===
+                                                                    option.key,
+                                                                }),
+                                                              ),
+                                                          }
+                                                        : item,
+                                                  ),
+                                              },
+                                            )
+                                          }
+                                          aria-label="Mark as correct"
+                                        />
+                                        <input
+                                          className={cn(
+                                            inputClassName,
+                                            "flex-1",
+                                          )}
+                                          value={option.label}
+                                          disabled={disabled}
+                                          placeholder="Option text"
+                                          onChange={(event) =>
+                                            updateLesson(
+                                              courseModule.key,
+                                              lesson.key,
+                                              {
+                                                quiz_questions:
+                                                  lesson.quiz_questions.map(
+                                                    (item) =>
+                                                      item.key === question.key
+                                                        ? {
+                                                            ...item,
+                                                            options:
+                                                              item.options.map(
+                                                                (opt) =>
+                                                                  opt.key ===
+                                                                  option.key
+                                                                    ? {
+                                                                        ...opt,
+                                                                        label:
+                                                                          event
+                                                                            .target
+                                                                            .value,
+                                                                      }
+                                                                    : opt,
+                                                              ),
+                                                          }
+                                                        : item,
+                                                  ),
+                                              },
+                                            )
+                                          }
+                                        />
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon"
+                                          disabled={
+                                            disabled ||
+                                            question.options.length <= 2
+                                          }
+                                          aria-label="Remove option"
+                                          onClick={() =>
+                                            updateLesson(
+                                              courseModule.key,
+                                              lesson.key,
+                                              {
+                                                quiz_questions:
+                                                  lesson.quiz_questions.map(
+                                                    (item) => {
+                                                      if (
+                                                        item.key !==
+                                                        question.key
+                                                      ) {
+                                                        return item;
+                                                      }
+                                                      const nextOptions =
+                                                        item.options.filter(
+                                                          (opt) =>
+                                                            opt.key !==
+                                                            option.key,
+                                                        );
+                                                      if (
+                                                        option.is_correct &&
+                                                        nextOptions.length > 0 &&
+                                                        !nextOptions.some(
+                                                          (opt) =>
+                                                            opt.is_correct,
+                                                        )
+                                                      ) {
+                                                        nextOptions[0] = {
+                                                          ...nextOptions[0],
+                                                          is_correct: true,
+                                                        };
+                                                      }
+                                                      return {
+                                                        ...item,
+                                                        options: nextOptions,
+                                                      };
+                                                    },
+                                                  ),
+                                              },
+                                            )
+                                          }
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    ))}
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={
+                                        disabled ||
+                                        question.options.length >= 4
+                                      }
+                                      onClick={() =>
+                                        updateLesson(
+                                          courseModule.key,
+                                          lesson.key,
+                                          {
+                                            quiz_questions:
+                                              lesson.quiz_questions.map(
+                                                (item) =>
+                                                  item.key === question.key
+                                                    ? {
+                                                        ...item,
+                                                        options: [
+                                                          ...item.options,
+                                                          createEmptyQuizOption(
+                                                            false,
+                                                          ),
+                                                        ],
+                                                      }
+                                                    : item,
+                                              ),
+                                          },
+                                        )
+                                      }
+                                    >
+                                      <Plus className="mr-1 h-3.5 w-3.5" />
+                                      Add option
+                                    </Button>
+                                  </div>
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ) : null}
                 </div>

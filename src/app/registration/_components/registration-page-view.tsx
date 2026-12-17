@@ -422,6 +422,9 @@ export function RegistrationPageView({ identifier }: RegistrationPageViewProps) 
               publicCode={data.program.public_code}
               publicSlug={data.program.public_slug}
               offerPrices={offerPrices}
+              startDate={data.program.start_date}
+              startTime={data.program.start_time}
+              endTime={data.program.end_time}
             />
           </React.Suspense>
 

@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { Copy, Info, MessageCircle, ShieldCheck } from "lucide-react";
+import {
+  CalendarPlus,
+  Copy,
+  Info,
+  MessageCircle,
+  ShieldCheck,
+} from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/atoms/button";
@@ -36,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/currency";
 import { buildPaymentWhatsAppUrl } from "@/utils/admin-whatsapp";
+import { buildGoogleCalendarUrl } from "@/utils/google-calendar";
 import { resolveRegistrationLink } from "@/utils/program-public";
 import { resolvePublicAppOrigin } from "@/utils/program-public-link";
 import { appendRegistrationSource } from "@/utils/registration-source-url";
@@ -94,6 +101,9 @@ interface RegistrationFormProps {
   publicCode?: string;
   publicSlug?: string | null;
   offerPrices?: ProgramOfferPrices;
+  startDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 const defaultOrganizationCopy = {
@@ -146,7 +156,7 @@ const defaultValues: RegistrationFormState = {
 interface SuccessStepCardProps {
   title: string;
   description: string;
-  badge: "Required" | "Optional" | "Wajib" | "Opsional";
+  badge: "Required" | "Optional" | "Recommended" | "Wajib" | "Opsional";
   emphasized?: boolean;
   children: React.ReactNode;
 }
@@ -158,7 +168,8 @@ function SuccessStepCard({
   emphasized = false,
   children,
 }: SuccessStepCardProps) {
-  const isRequired = badge === "Required" || badge === "Wajib";
+  const isRequired =
+    badge === "Required" || badge === "Wajib" || badge === "Recommended";
 
   return (
     <div
@@ -204,6 +215,9 @@ export function RegistrationForm({
   publicCode,
   publicSlug,
   offerPrices = emptyProgramOfferPrices(),
+  startDate = null,
+  startTime = null,
+  endTime = null,
 }: RegistrationFormProps) {
   const searchParams = useSearchParams();
   const isBootcampProgram =
@@ -336,6 +350,34 @@ export function RegistrationForm({
   const waGroupUrl = waGroupLink?.trim() ?? "";
   const hasWaGroupLink = Boolean(waGroupUrl);
   const isBarengTeman = selectedPackage === "bareng_teman";
+
+  const googleCalendarUrl = React.useMemo(() => {
+    if (isBootcampProgram || isWorkshopPromo) return null;
+    if (!startDate || !startTime) return null;
+
+    const detailParts = [
+      "You're registered for this Digica workshop.",
+      hasWaGroupLink ? `WhatsApp group: ${waGroupUrl}` : null,
+    ].filter(Boolean);
+
+    return buildGoogleCalendarUrl({
+      title: programName.trim() || "Digica Workshop",
+      startDate,
+      startTime,
+      endTime,
+      details: detailParts.join("\n\n"),
+      location: hasWaGroupLink ? waGroupUrl : null,
+    });
+  }, [
+    endTime,
+    hasWaGroupLink,
+    isBootcampProgram,
+    isWorkshopPromo,
+    programName,
+    startDate,
+    startTime,
+    waGroupUrl,
+  ]);
 
   const successDescription = isBootcampProgram ? (
     <>
@@ -914,6 +956,26 @@ export function RegistrationForm({
                           pembayaran.
                         </p>
                       )}
+                    </SuccessStepCard>
+                  ) : null}
+
+                  {googleCalendarUrl ? (
+                    <SuccessStepCard
+                      title="Add to Google Calendar"
+                      description="Save the workshop date so you don't miss it. Opens Google Calendar — just tap Save."
+                      badge="Recommended"
+                      emphasized={!isBootcampProgram && !hasWaGroupLink}
+                    >
+                      <Button asChild className="h-11 w-full gap-2">
+                        <a
+                          href={googleCalendarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <CalendarPlus className="h-4 w-4" />
+                          Add to Google Calendar
+                        </a>
+                      </Button>
                     </SuccessStepCard>
                   ) : null}
 
