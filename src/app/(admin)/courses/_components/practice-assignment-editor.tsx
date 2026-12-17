@@ -148,8 +148,10 @@ export function PracticeAssignmentEditor({
             }
           />
           <p className="text-xs text-muted-foreground">
-            Prefer a path on the LMS site (e.g.{" "}
-            <span className="font-mono">/guides/bigquery-setup.pdf</span>).
+            Local LMS path{" "}
+            <span className="font-mono">/guides/bigquery-setup.pdf</span> is
+            served only to entitled learners (not publicly). External URLs work
+            after entitlement too.
           </p>
         </div>
       </div>
